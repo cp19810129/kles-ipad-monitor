@@ -1,0 +1,48 @@
+# Jamf API credentials and secrets
+.env
+.env.*
+!.env.example
+secrets/
+credentials/
+credentials.json
+secrets.json
+config.local.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Private school device data
+private/
+inventory/
+raw-data/
+device-inventory/
+excluded-devices.json
+jamf-response*.json
+*.xlsx
+*.xls
+*.csv
+*.pdf
+
+# Logs and temporary files
+logs/
+*.log
+*.tmp
+*.bak
+temp/
+tmp/
+backup/
+backups/
+
+# Development environment
+node_modules/
+__pycache__/
+.venv/
+venv/
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
