@@ -7,37 +7,133 @@
   <link rel="stylesheet" href="./assets/css/app.css">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">跳至主要監控內容</a>
+
   <header class="site-header">
     <div class="container">
-      <p class="status-badge">V1 TEST｜尚未串接 Jamf</p>
+      <div class="badge-row" aria-label="系統模式與版本狀態">
+        <p class="status-badge">V1 TEST｜虛構測試資料｜尚未串接 Jamf</p>
+        <p class="stage-badge">初版總覽介面（非最終視覺定稿）</p>
+      </div>
       <h1>菓林國小平板車電量監控系統</h1>
-      <p class="subtitle">本機離線開發骨架頁面（第 04-08 步）</p>
+      <p class="subtitle">全校平板車與行政專用設備電量監控總覽（離線測試預覽）</p>
+      <div class="reference-time-bar" aria-live="polite">
+        <span class="reference-time-label">固定測試資料基準時間（台灣時間 UTC+8）：</span>
+        <strong id="reference-time-value" class="reference-time-value">讀取中…</strong>
+        <span class="reference-time-note">固定快照・非即時更新</span>
+      </div>
     </div>
   </header>
 
-  <main class="container">
-    <section class="notice-card" aria-labelledby="skeleton-heading">
-      <h2 id="skeleton-heading">目前階段說明</h2>
-      <p>
-        本頁面為 V1 TEST 無外部依賴之本機離線開發骨架，僅用於驗證目錄結構、相對路徑資源載入與基本響應式版面。
-      </p>
-      <ul class="notice-list">
-        <li>尚未串接 Jamf Pro API，亦不進行任何網路連線。</li>
-        <li>尚未建立或載入任何真實設備資料與虛構測試監控結果。</li>
-        <li>不含任何帳號、密碼、Token、硬體序號或校內敏感資訊。</li>
-      </ul>
-      <p id="app-status" class="app-status" role="status">
-        靜態頁面已載入，等待本機前端指令碼初始化。
-      </p>
+  <main id="main-content" class="container">
+    <noscript>
+      <section class="error-panel" role="alert">
+        <h2>需要啟用 JavaScript 才能載入離線測試資料</h2>
+        <p>本頁面為離線靜態總覽頁，未啟用 JavaScript 時無法讀取本機測試資料物件，系統不顯示假數值。</p>
+      </section>
+    </noscript>
+
+    <section id="error-panel" class="error-panel" role="alert" aria-labelledby="error-heading" hidden>
+      <h2 id="error-heading">無法顯示監控總覽：測試資料未載入或不合法</h2>
+      <p id="error-summary" class="error-summary">系統已中止渲染，未顯示任何假設或占位數值。</p>
+      <ul id="error-details" class="error-details"></ul>
+      <p class="error-hint">請確認使用本機瀏覽器開啟 <code>public/index.html</code>，且離線測試資料檔 <code>public/assets/js/mock-devices.js</code> 完整可用。</p>
     </section>
+
+    <div id="overview-content" hidden>
+      <section class="overview-section" aria-labelledby="summary-heading">
+        <div class="section-header">
+          <h2 id="summary-heading">全校總覽摘要</h2>
+          <p id="app-status" class="app-status" role="status"></p>
+        </div>
+
+        <div class="kpi-group" aria-label="全校設備與入口規模">
+          <article class="kpi-card">
+            <h3 class="kpi-label">實體平板車</h3>
+            <p id="metric-cart-count" class="kpi-value"></p>
+            <p class="kpi-sub">平板車 1 至 7</p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">監控入口</h3>
+            <p id="metric-entry-count" class="kpi-value"></p>
+            <p class="kpi-sub">7 台車 ＋ 行政專用</p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">學生平板</h3>
+            <p id="metric-student-count" class="kpi-value"></p>
+            <p id="metric-student-range" class="kpi-sub"></p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">行政平板</h3>
+            <p id="metric-admin-count" class="kpi-value"></p>
+            <p class="kpi-sub">獨立管理・非實體車</p>
+          </article>
+          <article class="kpi-card kpi-card-emphasis">
+            <h3 class="kpi-label">設備合計</h3>
+            <p id="metric-total-count" class="kpi-value"></p>
+            <p class="kpi-sub">有效測試基準總數</p>
+          </article>
+        </div>
+
+        <div class="kpi-group kpi-group-battery" aria-label="全校電量與回報統計">
+          <article class="kpi-card kpi-card-primary">
+            <h3 class="kpi-label">全校平均電量</h3>
+            <p id="metric-avg-battery" class="kpi-value"></p>
+            <p id="metric-avg-battery-sub" class="kpi-sub"></p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">有效電量筆數</h3>
+            <p id="metric-valid-battery" class="kpi-value"></p>
+            <p id="metric-valid-battery-sub" class="kpi-sub"></p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">未知電量筆數</h3>
+            <p id="metric-unknown-battery" class="kpi-value"></p>
+            <p class="kpi-sub">電量為 null，不以 0 代替</p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">無回報時間筆數</h3>
+            <p id="metric-no-report-time" class="kpi-value"></p>
+            <p id="metric-no-report-time-sub" class="kpi-sub"></p>
+          </article>
+        </div>
+      </section>
+
+      <section class="overview-section" aria-labelledby="groups-heading">
+        <div class="section-header">
+          <h2 id="groups-heading">各監控入口總覽</h2>
+          <p class="section-desc">依平板車 1 至 7 與行政專用固定順序排列；卡片頂部套用核准代表色，並搭配文字標籤確保不單靠顏色辨識。</p>
+        </div>
+
+        <div id="group-cards-grid" class="group-grid" aria-label="8 個獨立監控入口卡片"></div>
+      </section>
+
+      <section class="overview-section" aria-label="統計口徑與資料語意說明">
+        <details id="semantics-details" class="semantics-details">
+          <summary id="semantics-summary" class="semantics-summary">
+            <span class="semantics-summary-title">統計口徑與資料語意說明</span>
+            <span class="semantics-summary-hint">點擊或按 Enter／空白鍵展開檢視（共 4 項說明）</span>
+          </summary>
+          <div class="semantics-body">
+            <ul>
+              <li><strong>平均電量分母規則</strong>：僅計算非 <code>null</code> 的合法整數電量（0–100），電量為 <code>0%</code> 的裝置必須計入平均並保留一位小數；若無有效值則顯示「無資料」，不以 0 代替未知。</li>
+              <li><strong>未知電量與無回報時間可重疊</strong>：無回報時間之裝置必然同時缺少電量資料（因此兩項筆數可重疊）；另有部分裝置具回報時間但缺少電量值。</li>
+              <li><strong>非即時狀態且未啟用警示門檻</strong>：所有數據皆為固定測試基準時間之離線快照，不可將久未回報之電量視為即時值；本階段不自行設定低電量、久未回報或充電異常門檻，亦不顯示「充電中」或「異常」等未核實狀態。</li>
+              <li><strong>行政專用與第 3 車基準</strong>：行政專用（24 部）並非第 8 台實體平板車，不參與平板車充電異常判斷；平板車 3 呈現排除報廢候選後之有效 29 部基準，未載入異常或報廢測試案例。</li>
+            </ul>
+          </div>
+        </details>
+      </section>
+    </div>
   </main>
 
   <footer class="site-footer">
     <div class="container">
-      <p>菓林國小平板車電量監控系統（kles-ipad-monitor）｜V1 TEST 離線骨架</p>
+      <p>菓林國小平板車電量監控系統（kles-ipad-monitor）｜V1 TEST 離線總覽初版（純虛構測試資料・未串接 Jamf Pro・未部署）</p>
     </div>
   </footer>
 
+  <script src="./assets/js/mock-devices.js" defer></script>
   <script src="./assets/js/app.js" defer></script>
 </body>
 </html>
