@@ -79,10 +79,12 @@ def format_tw_time_compact(iso_utc):
 
 def classify_slot_state(batt, ts):
     if batt is None or ts is None:
-        return "unknown", ("無回報" if ts is None else "未知")
+        return ("unreported" if ts is None else "unknown"), ("無回報" if ts is None else "未知")
+    if batt < 20:
+        return "critical", "電量危險"
     if batt < 50:
-        return "low", "低電量"
-    return "normal", "正常"
+        return "low", "電量偏低"
+    return "ok", "≥50%"
 
 
 def compute_expected_carts(source_data):

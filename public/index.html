@@ -13,7 +13,8 @@
     <div class="container">
       <div class="badge-row" aria-label="系統模式與版本狀態">
         <p class="status-badge">V1 TEST｜虛構測試資料｜尚未串接 Jamf</p>
-        <p class="stage-badge">初版總覽介面（非最終視覺定稿）</p>
+        <p class="stage-badge">初版電量分級與異常警示介面（非最終視覺定稿）</p>
+        <p id="history-test-banner" class="history-test-badge" hidden>獨立虛構歷史測試</p>
       </div>
       <h1>菓林國小平板車電量監控系統</h1>
       <p class="subtitle">全校平板車與行政專用設備電量監控總覽（離線測試預覽）</p>
@@ -100,6 +101,46 @@
             <p id="metric-no-report-time-sub" class="kpi-sub"></p>
           </article>
         </div>
+
+        <div class="alert-summary-panel" aria-label="全校學生平板車警示與資料待確認摘要">
+          <div class="alert-summary-head">
+            <h3 class="alert-summary-title">學生平板車警示與資料待確認（不含行政專用）</h3>
+            <p id="overview-history-notice" class="history-notice-pill"></p>
+          </div>
+          <div class="kpi-group alert-kpi-grid">
+            <article class="kpi-card kpi-card-alert">
+              <h4 class="kpi-label">待檢查（可能需檢查）</h4>
+              <p id="metric-needs-check" class="kpi-value"></p>
+              <p class="kpi-sub">危／低／夜／續去重合計（不含待確認）</p>
+            </article>
+            <article class="kpi-card">
+              <h4 class="kpi-label">電量危險（0–19%）</h4>
+              <p id="metric-critical-battery" class="kpi-value"></p>
+              <p class="kpi-sub">含 0% 合法樣本</p>
+            </article>
+            <article class="kpi-card">
+              <h4 class="kpi-label">電量偏低（20–49%）</h4>
+              <p id="metric-low-battery" class="kpi-value"></p>
+              <p class="kpi-sub">未滿 50% 樣本</p>
+            </article>
+            <article class="kpi-card">
+              <h4 class="kpi-label">很久沒回報（&gt;72h）</h4>
+              <p id="metric-stale-devices" class="kpi-value"></p>
+              <p class="kpi-sub">舊資料，不列充電異常</p>
+            </article>
+            <article class="kpi-card">
+              <h4 class="kpi-label">未知／無回報</h4>
+              <p id="metric-unknown-noreport" class="kpi-value"></p>
+              <p class="kpi-sub">缺少電量或無回報時間</p>
+            </article>
+            <article class="kpi-card">
+              <h4 class="kpi-label">資料待確認</h4>
+              <p id="metric-data-confirm" class="kpi-value"></p>
+              <p class="kpi-sub">未知／無回報／久未回報聯集</p>
+            </article>
+          </div>
+          <p class="overlap-warning">註：各分類可能重疊（例如同一設備同時為電量危險與半夜沒充飽，或未知／無回報／久未回報屬資料待確認），各欄數字<strong>不可直接相加</strong>；行政專用不計入巡車待檢查。</p>
+        </div>
       </section>
 
       <section class="overview-section" aria-labelledby="groups-heading">
@@ -121,7 +162,7 @@
             <ul>
               <li><strong>平均電量分母規則</strong>：僅計算非 <code>null</code> 的合法整數電量（0–100），電量為 <code>0%</code> 的裝置必須計入平均並保留一位小數；若無有效值則顯示「無資料」，不以 0 代替未知。</li>
               <li><strong>未知電量與無回報時間可重疊</strong>：無回報時間之裝置必然同時缺少電量資料（因此兩項筆數可重疊）；另有部分裝置具回報時間但缺少電量值。</li>
-              <li><strong>非即時狀態且未啟用警示門檻</strong>：所有數據皆為固定測試基準時間之離線快照，不可將久未回報之電量視為即時值；本階段不自行設定低電量、久未回報或充電異常門檻，亦不顯示「充電中」或「異常」等未核實狀態。</li>
+              <li><strong>離線分級與異常警示規則</strong>：所有數據皆為固定測試基準時間之離線快照，不可將久未回報（&gt;72 小時）之電量視為即時值；電量採四級視覺區分（0–19% 電量危險、20–49% 電量偏低、50–100% ≥50%、null 未知／無回報），且不顯示未核實之「充電中」狀態。</li>
               <li><strong>行政專用與第 3 車基準</strong>：行政專用（24 部）並非第 8 台實體平板車，不參與平板車充電異常判斷；平板車 3 呈現排除報廢候選後之有效 29 部基準，未載入異常或報廢測試案例。</li>
             </ul>
           </div>
@@ -172,18 +213,34 @@
             <p id="detail-no-report-time-sub" class="kpi-sub"></p>
           </article>
         </div>
+
+        <div class="detail-alert-bar" aria-label="本車警示與歷史判斷摘要">
+          <div class="detail-alert-pills">
+            <span class="summary-pill summary-pill-check">待檢查（可能需檢查）：<strong id="detail-needs-check"></strong></span>
+            <span class="summary-pill">電量危險：<strong id="detail-critical-count"></strong></span>
+            <span class="summary-pill">電量偏低：<strong id="detail-low-count"></strong></span>
+            <span class="summary-pill">很久沒回報：<strong id="detail-stale-count"></strong></span>
+            <span class="summary-pill">資料待確認：<strong id="detail-data-confirm"></strong></span>
+            <span class="summary-pill">半夜沒充飽：<strong id="detail-night-count"></strong></span>
+            <span class="summary-pill">連續低電量：<strong id="detail-continuous-count"></strong></span>
+          </div>
+          <p id="detail-history-notice" class="history-notice-pill"></p>
+        </div>
       </section>
 
       <section class="overview-section" aria-labelledby="device-list-heading">
         <div class="section-header">
           <h2 id="device-list-heading">平板車實體位置圖（每排 16 格・上下兩層）</h2>
-          <p class="section-desc">依三位數編號排列於上層（第 1–16 格）與下層（第 17–32 格），保留空槽位；區分正常（≥50%）、低電量（&lt;50%）與未知／無回報狀態（非即時電量，不顯示未核實之充電中狀態）。</p>
+          <p class="section-desc">依三位數編號排列於上層（第 1–16 格）與下層（第 17–32 格），保留空槽位；區分電量危險（0–19%）、電量偏低（20–49%）、≥50%、未知／無回報及很久沒回報（&gt;72h 舊資料），不宣稱充電中或已確診異常。</p>
         </div>
 
         <div class="status-legend" aria-label="狀態圖例說明">
-          <span class="legend-item legend-normal">正常（≥50%）</span>
-          <span class="legend-item legend-low">低電量（&lt;50%）</span>
+          <span class="legend-item legend-normal">≥50%（50–100%）</span>
+          <span class="legend-item legend-low">電量偏低（20–49%）</span>
+          <span class="legend-item legend-critical">電量危險（0–19%）</span>
           <span class="legend-item legend-unknown">未知／無回報（非 0%）</span>
+          <span class="legend-item legend-stale">很久沒回報（&gt;72h・舊資料）</span>
+          <span class="legend-item legend-history">半夜沒充飽／連續低電量</span>
           <span class="legend-item legend-empty">保留空槽位</span>
         </div>
 
@@ -234,18 +291,30 @@
             <p id="admin-no-report-time-sub" class="kpi-sub"></p>
           </article>
         </div>
+
+        <div class="detail-alert-bar" aria-label="行政專用電量與回報新鮮度摘要">
+          <div class="detail-alert-pills">
+            <span class="summary-pill">電量危險（0–19%）：<strong id="admin-critical-count"></strong></span>
+            <span class="summary-pill">電量偏低（20–49%）：<strong id="admin-low-count"></strong></span>
+            <span class="summary-pill">很久沒回報（&gt;72h）：<strong id="admin-stale-count"></strong></span>
+            <span class="summary-pill">資料待確認：<strong id="admin-data-confirm"></strong></span>
+          </div>
+          <p class="history-notice-pill">行政專用不納入平板車充電異常判斷，不產生半夜沒充飽／連續低電量／巡車待檢查。</p>
+        </div>
       </section>
 
       <section class="overview-section" aria-labelledby="admin-roles-heading">
         <div class="section-header">
           <h2 id="admin-roles-heading">行政角色分區明細</h2>
-          <p class="section-desc">依校長（2 部）、主任（7 部）、組長及其他行政（15 部）分三區自然排列；沿用暫定 50% 視覺分級（標示「≥50%」或「低電量」），不宣稱充電正常或異常（非即時電量）。</p>
+          <p class="section-desc">依校長（2 部）、主任（7 部）、組長及其他行政（15 部）分三區自然排列；呈現四級電量分級（電量危險 0–19%、電量偏低 20–49%、≥50%、未知／無回報）與回報新鮮度（&gt;72h 標示很久沒回報・舊資料），不宣稱充電正常或異常。</p>
         </div>
 
         <div class="status-legend" aria-label="行政電量視覺圖例說明">
-          <span class="legend-item legend-normal">≥50%（暫定視覺分級）</span>
-          <span class="legend-item legend-low">低電量（&lt;50%）</span>
+          <span class="legend-item legend-normal">≥50%（50–100%）</span>
+          <span class="legend-item legend-low">電量偏低（20–49%）</span>
+          <span class="legend-item legend-critical">電量危險（0–19%）</span>
           <span class="legend-item legend-unknown">未知／無回報（非 0%）</span>
+          <span class="legend-item legend-stale">很久沒回報（&gt;72h・舊資料）</span>
         </div>
 
         <div id="admin-roles-container" class="shelves-container" aria-label="行政專用三個角色分區"></div>
@@ -260,6 +329,7 @@
   </footer>
 
   <script src="./assets/js/mock-devices.js" defer></script>
+  <script src="./assets/js/alerts.js" defer></script>
   <script src="./assets/js/app.js" defer></script>
 </body>
 </html>

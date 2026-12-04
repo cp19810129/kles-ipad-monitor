@@ -385,6 +385,7 @@ def run_validation(repo_root):
         html_errs.append(f"unexpected stylesheets: {inspector.stylesheets}")
     expected_scripts = [
         {"src": "./assets/js/mock-devices.js", "defer": True, "async": False},
+        {"src": "./assets/js/alerts.js", "defer": True, "async": False},
         {"src": "./assets/js/app.js", "defer": True, "async": False},
     ]
     if inspector.scripts != expected_scripts:

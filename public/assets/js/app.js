@@ -256,6 +256,7 @@
       groups: dataset.groups,
       devices: dataset.devices,
       devicesByGroup,
+      rawDataset: dataset,
     };
   }
 
@@ -343,7 +344,14 @@
     return wrapper;
   }
 
-  function buildGroupCard(group, deviceList) {
+  function createAlertChip(text, modifierClass) {
+    const chip = document.createElement('span');
+    chip.className = `group-alert-chip ${modifierClass}`;
+    chip.textContent = text;
+    return chip;
+  }
+
+  function buildGroupCard(group, deviceList, groupAlertSummary, hasHistoryInput, historyIndexValid) {
     const stats = computeBatteryStats(deviceList);
     const card = document.createElement('article');
     card.className = 'group-card';
@@ -429,7 +437,64 @@
       createStatItem('無回報時間', `${stats.noReportTimeCount} 部`, 'no-report-time-count')
     );
 
-    body.append(batterySummary, statList);
+    const alertRow = document.createElement('div');
+    alertRow.className = 'group-alert-row';
+    if (group.kind === 'cart') {
+      alertRow.append(
+        createAlertChip(
+          `待檢查 ${groupAlertSummary.needsCheckCount}`,
+          groupAlertSummary.needsCheckCount > 0 ? 'chip-warn' : 'chip-ok'
+        ),
+        createAlertChip(
+          `危險 ${groupAlertSummary.criticalCount}`,
+          groupAlertSummary.criticalCount > 0 ? 'chip-critical' : 'chip-neutral'
+        ),
+        createAlertChip(
+          `偏低 ${groupAlertSummary.lowCount}`,
+          groupAlertSummary.lowCount > 0 ? 'chip-low' : 'chip-neutral'
+        ),
+        createAlertChip(
+          `久未 ${groupAlertSummary.staleCount}`,
+          groupAlertSummary.staleCount > 0 ? 'chip-confirm' : 'chip-neutral'
+        ),
+        createAlertChip(
+          `待確認 ${groupAlertSummary.needsDataConfirmCount}`,
+          groupAlertSummary.needsDataConfirmCount > 0 ? 'chip-confirm' : 'chip-neutral'
+        )
+      );
+      if (hasHistoryInput && !historyIndexValid) {
+        alertRow.append(createAlertChip('歷史不可用', 'chip-critical'));
+      } else {
+        if (hasHistoryInput && groupAlertSummary.nightAlertCount > 0) {
+          alertRow.append(createAlertChip(`夜充 ${groupAlertSummary.nightAlertCount}`, 'chip-history'));
+        }
+        if (hasHistoryInput && groupAlertSummary.continuousLowCount > 0) {
+          alertRow.append(createAlertChip(`連低 ${groupAlertSummary.continuousLowCount}`, 'chip-history'));
+        }
+      }
+    } else {
+      alertRow.append(
+        createAlertChip(
+          `危險 ${groupAlertSummary.criticalCount}`,
+          groupAlertSummary.criticalCount > 0 ? 'chip-critical' : 'chip-neutral'
+        ),
+        createAlertChip(
+          `偏低 ${groupAlertSummary.lowCount}`,
+          groupAlertSummary.lowCount > 0 ? 'chip-low' : 'chip-neutral'
+        ),
+        createAlertChip(
+          `久未 ${groupAlertSummary.staleCount}`,
+          groupAlertSummary.staleCount > 0 ? 'chip-confirm' : 'chip-neutral'
+        ),
+        createAlertChip(
+          `待確認 ${groupAlertSummary.needsDataConfirmCount}`,
+          groupAlertSummary.needsDataConfirmCount > 0 ? 'chip-confirm' : 'chip-neutral'
+        ),
+        createAlertChip('不列學生待檢查', 'chip-neutral')
+      );
+    }
+
+    body.append(batterySummary, statList, alertRow);
 
     const footer = document.createElement('footer');
     footer.className = 'group-card-footer';
@@ -465,28 +530,6 @@
     { role: 'staff', title: '組長及其他行政', prefix: '行政' },
   ];
 
-  function classifyDeviceSlot(device, normalLabel = '正常') {
-    if (device.batteryLevel === null || device.lastInventoryAt === null) {
-      return {
-        state: 'unknown',
-        statusTag: device.lastInventoryAt === null ? '無回報' : '未知',
-        batteryText: device.batteryLevel === null ? '未知' : `${device.batteryLevel}%`,
-      };
-    }
-    if (device.batteryLevel < LOW_BATTERY_DISPLAY_CUTOFF) {
-      return {
-        state: 'low',
-        statusTag: '低電量',
-        batteryText: `${device.batteryLevel}%`,
-      };
-    }
-    return {
-      state: 'normal',
-      statusTag: normalLabel,
-      batteryText: `${device.batteryLevel}%`,
-    };
-  }
-
   function createSvgEl(tag, attrs) {
     const el = document.createElementNS(SVG_NS, tag);
     Object.keys(attrs).forEach((k) => {
@@ -495,7 +538,7 @@
     return el;
   }
 
-  function createBatteryIconSvg(state, batteryLevel) {
+  function createBatteryIconSvg(tier, batteryLevel) {
     const svg = createSvgEl('svg', {
       class: 'battery-icon-svg',
       viewBox: '0 0 38 20',
@@ -505,10 +548,22 @@
       focusable: 'false',
     });
 
-    const strokeColor =
-      state === 'normal' ? '#166534' : state === 'low' ? '#991b1b' : '#5b21b6';
+    const strokeMap = {
+      ok: '#166534',
+      low: '#9a3412',
+      critical: '#991b1b',
+      unknown: '#5b21b6',
+      unreported: '#5b21b6',
+    };
+    const fillMap = {
+      ok: '#22c55e',
+      low: '#f97316',
+      critical: '#ef4444',
+    };
+
+    const strokeColor = strokeMap[tier] || '#5b21b6';
     const bodyFill = '#ffffff';
-    const levelFill = state === 'normal' ? '#22c55e' : '#ef4444';
+    const levelFill = fillMap[tier] || '#ef4444';
 
     svg.append(
       createSvgEl('rect', {
@@ -520,7 +575,7 @@
         fill: bodyFill,
         stroke: strokeColor,
         'stroke-width': 1.8,
-        ...(state === 'unknown' ? { 'stroke-dasharray': '3 2' } : {}),
+        ...(tier === 'unknown' || tier === 'unreported' ? { 'stroke-dasharray': '3 2' } : {}),
       }),
       createSvgEl('rect', {
         x: 33.5,
@@ -532,7 +587,7 @@
       })
     );
 
-    if (state === 'unknown' || batteryLevel === null) {
+    if (tier === 'unknown' || tier === 'unreported' || batteryLevel === null) {
       const qText = createSvgEl('text', {
         x: 17,
         y: 13.5,
@@ -558,7 +613,7 @@
           })
         );
       }
-      if (state === 'low') {
+      if (tier === 'critical') {
         const warnText = createSvgEl('text', {
           x: 23,
           y: 13.5,
@@ -575,22 +630,40 @@
     return svg;
   }
 
-  function buildDeviceSlot(device, options = {}) {
+  function createFlagBadge(text, modifierClass) {
+    const badge = document.createElement('span');
+    badge.className = `slot-flag-badge ${modifierClass}`;
+    badge.textContent = text;
+    return badge;
+  }
+
+  function buildDeviceSlot(device, alertEval, options = {}) {
     const {
       labelText = device.studentNumber,
-      normalLabel = '正常',
       labelField = 'student-number',
     } = options;
-    const info = classifyDeviceSlot(device, normalLabel);
+    const cssTier = alertEval.isNoReport
+      ? 'unreported'
+      : alertEval.isUnknownBattery
+      ? 'unknown'
+      : alertEval.batteryTier;
+
     const slot = document.createElement('article');
-    slot.className = `device-slot slot-${info.state}`;
+    slot.className = `device-slot slot-${cssTier}${alertEval.isStale ? ' slot-stale' : ''}`;
     if (device.studentNumber !== null) {
       slot.dataset.studentNumber = device.studentNumber;
     }
     if (device.adminRole !== null) {
       slot.dataset.adminRole = device.adminRole;
     }
-    slot.dataset.slotState = info.state;
+    slot.dataset.slotState = cssTier;
+    slot.dataset.batteryTier = alertEval.batteryTier;
+    slot.dataset.isStale = alertEval.isStale ? 'true' : 'false';
+    slot.dataset.needsDataConfirm = alertEval.needsDataConfirm ? 'true' : 'false';
+    slot.dataset.needsCheck = alertEval.needsCheck ? 'true' : 'false';
+    slot.dataset.nightAlert = alertEval.nightAlert ? 'true' : 'false';
+    slot.dataset.continuousLowAlert = alertEval.continuousLowAlert ? 'true' : 'false';
+    slot.dataset.historyStatus = alertEval.history ? alertEval.history.status : '';
 
     const numEl = document.createElement('span');
     numEl.className = 'slot-number';
@@ -600,16 +673,16 @@
     const tagEl = document.createElement('span');
     tagEl.className = 'slot-status-tag';
     tagEl.dataset.field = 'status-tag';
-    tagEl.textContent = info.statusTag;
+    tagEl.textContent = alertEval.batteryLabel;
 
     const iconWrap = document.createElement('div');
     iconWrap.className = 'battery-icon-wrap';
-    iconWrap.append(createBatteryIconSvg(info.state, device.batteryLevel));
+    iconWrap.append(createBatteryIconSvg(cssTier, device.batteryLevel));
 
     const battEl = document.createElement('span');
     battEl.className = 'slot-battery-text';
     battEl.dataset.field = 'battery-level';
-    battEl.textContent = info.batteryText;
+    battEl.textContent = alertEval.batteryText;
 
     const timeEl = document.createElement('span');
     timeEl.className = 'slot-time-text';
@@ -627,6 +700,32 @@
     }
 
     slot.append(numEl, tagEl, iconWrap, battEl, timeEl);
+
+    const flagsWrap = document.createElement('div');
+    flagsWrap.className = 'slot-flags-wrap';
+    if (alertEval.isStale) {
+      flagsWrap.append(createFlagBadge('很久沒回報（舊資料）', 'slot-flag-stale'));
+    }
+    if (alertEval.kind === 'cart') {
+      if (alertEval.nightAlert) {
+        flagsWrap.append(
+          createFlagBadge(
+            alertEval.nightDateTw ? `半夜沒充飽（${alertEval.nightDateTw}）` : '半夜沒充飽',
+            'slot-flag-night'
+          )
+        );
+      }
+      if (alertEval.continuousLowAlert) {
+        flagsWrap.append(createFlagBadge('連續低電量', 'slot-flag-continuous'));
+      }
+      if (alertEval.history && alertEval.history.status === 'history_unavailable') {
+        flagsWrap.append(createFlagBadge('歷史不可用', 'slot-flag-unavailable'));
+      }
+    }
+    if (flagsWrap.childElementCount > 0) {
+      slot.append(flagsWrap);
+    }
+
     return slot;
   }
 
@@ -644,7 +743,14 @@
     return slot;
   }
 
-  function buildShelfSection(titleText, metaText, devicesSlice, groupColor, startSlotIndex) {
+  function buildShelfSection(
+    titleText,
+    metaText,
+    devicesSlice,
+    groupColor,
+    startSlotIndex,
+    alertResult
+  ) {
     const section = document.createElement('section');
     section.className = 'shelf-section';
     section.dataset.shelfStart = String(startSlotIndex);
@@ -668,7 +774,9 @@
 
     for (let i = 0; i < SHELF_SLOTS; i += 1) {
       if (i < devicesSlice.length) {
-        grid.append(buildDeviceSlot(devicesSlice[i]));
+        const dev = devicesSlice[i];
+        const alertEval = alertResult.byDeviceId.get(dev.deviceId);
+        grid.append(buildDeviceSlot(dev, alertEval));
       } else {
         grid.append(buildEmptySlot(startSlotIndex + i));
       }
@@ -678,7 +786,7 @@
     return section;
   }
 
-  function buildAdminRoleSection(roleSpec, roleDevices, groupColor) {
+  function buildAdminRoleSection(roleSpec, roleDevices, groupColor, alertResult) {
     const section = document.createElement('section');
     section.className = 'shelf-section';
     section.dataset.adminRole = roleSpec.role;
@@ -702,10 +810,10 @@
 
     roleDevices.forEach((dev, idx) => {
       const seqLabel = `${roleSpec.prefix}${String(idx + 1).padStart(2, '0')}`;
+      const alertEval = alertResult.byDeviceId.get(dev.deviceId);
       grid.append(
-        buildDeviceSlot(dev, {
+        buildDeviceSlot(dev, alertEval, {
           labelText: seqLabel,
-          normalLabel: '≥50%',
           labelField: 'admin-label',
         })
       );
@@ -829,6 +937,13 @@
       'metric-unknown-battery',
       'metric-no-report-time',
       'metric-no-report-time-sub',
+      'overview-history-notice',
+      'metric-needs-check',
+      'metric-critical-battery',
+      'metric-low-battery',
+      'metric-stale-devices',
+      'metric-unknown-noreport',
+      'metric-data-confirm',
       'app-status',
       'cart-detail-title',
       'cart-detail-range',
@@ -842,6 +957,14 @@
       'detail-unknown-battery',
       'detail-no-report-time',
       'detail-no-report-time-sub',
+      'detail-needs-check',
+      'detail-critical-count',
+      'detail-low-count',
+      'detail-stale-count',
+      'detail-data-confirm',
+      'detail-night-count',
+      'detail-continuous-count',
+      'detail-history-notice',
       'admin-detail-title',
       'admin-app-status',
       'admin-avg-battery',
@@ -852,8 +975,17 @@
       'admin-unknown-battery',
       'admin-no-report-time',
       'admin-no-report-time-sub',
+      'admin-critical-count',
+      'admin-low-count',
+      'admin-stale-count',
+      'admin-data-confirm',
     ];
     metricIds.forEach((id) => setText(id, ''));
+
+    const historyBanner = document.getElementById('history-test-banner');
+    if (historyBanner) {
+      historyBanner.hidden = true;
+    }
 
     const detailsList = document.getElementById('error-details');
     if (detailsList) {
@@ -876,8 +1008,19 @@
     }
   }
 
-  function renderOverview(validated) {
+  function syncHistoryTestBanner(alertResult) {
+    const banner = document.getElementById('history-test-banner');
+    if (banner) {
+      banner.hidden = !alertResult.hasHistoryInput;
+    }
+  }
+
+  function renderOverview(validated, alertResult) {
     const { refMs, groups, devices, devicesByGroup } = validated;
+    const { studentSummary, groupSummaries, hasHistoryInput, historyIndexValid } =
+      alertResult;
+
+    syncHistoryTestBanner(alertResult);
 
     const cartGroups = groups.filter((g) => g.kind === 'cart');
     const studentDevices = devices.filter((d) => {
@@ -920,12 +1063,28 @@
       `其中 ${overall.overlapCount} 部與未知電量重疊`
     );
 
+    setText(
+      'overview-history-notice',
+      !hasHistoryInput
+        ? '目前僅載入單時點基準資料，歷史資料不足，尚無法判斷半夜沒充飽／連續低電量。'
+        : !historyIndexValid
+        ? '歷史測試輸入格式錯誤或含未知裝置 ID，已全域停用歷史推論（保留單時點電量分級與久未回報判定）。'
+        : `已載入獨立虛構歷史測試資料（記憶體內推算，不影響原始 226 部基準）：半夜沒充飽 ${studentSummary.nightAlertCount} 部（已判定 ${studentSummary.nightJudgedCount} 部／未判定 ${studentSummary.nightInsufficientCount + studentSummary.nightUnavailableCount + studentSummary.nightExcludedQualityCount} 部）、連續低電量 ${studentSummary.continuousLowCount} 部（已判定 ${studentSummary.continuousJudgedCount} 部／未判定 ${studentSummary.continuousInsufficientCount + studentSummary.continuousUnavailableCount + studentSummary.continuousExcludedQualityCount} 部）。`
+    );
+    setText('metric-needs-check', `${studentSummary.needsCheckCount} 部`);
+    setText('metric-critical-battery', `${studentSummary.criticalCount} 部`);
+    setText('metric-low-battery', `${studentSummary.lowCount} 部`);
+    setText('metric-stale-devices', `${studentSummary.staleCount} 部`);
+    setText('metric-unknown-noreport', `${studentSummary.unknownOrNoReportCount} 部`);
+    setText('metric-data-confirm', `${studentSummary.needsDataConfirmCount} 部`);
+
     const cardsGrid = document.getElementById('group-cards-grid');
     if (cardsGrid) {
       const fragment = document.createDocumentFragment();
       groups.forEach((group) => {
         const list = devicesByGroup.get(group.groupId) || [];
-        fragment.append(buildGroupCard(group, list));
+        const gSummary = groupSummaries.get(group.groupId);
+        fragment.append(buildGroupCard(group, list, gSummary, hasHistoryInput, historyIndexValid));
       });
       cardsGrid.replaceChildren(fragment);
     }
@@ -955,7 +1114,7 @@
     document.documentElement.dataset.appState = 'ready';
   }
 
-  function renderCartDetail(validated, cartId) {
+  function renderCartDetail(validated, cartId, alertResult) {
     const { refMs, groups, devicesByGroup } = validated;
     const group = groups.find((g) => g.groupId === cartId && g.kind === 'cart');
     if (!group) {
@@ -966,6 +1125,9 @@
       });
       return;
     }
+
+    syncHistoryTestBanner(alertResult);
+    const groupAlert = alertResult.groupSummaries.get(cartId);
 
     const rawList = devicesByGroup.get(cartId) || [];
     const sortedDevices = [...rawList].sort(
@@ -1018,6 +1180,45 @@
       `其中 ${stats.overlapCount} 部與未知電量重疊`
     );
 
+    const { hasHistoryInput, historyIndexValid } = alertResult;
+    setText('detail-needs-check', `${groupAlert.needsCheckCount} 部`);
+    setText('detail-critical-count', `${groupAlert.criticalCount} 部`);
+    setText('detail-low-count', `${groupAlert.lowCount} 部`);
+    setText('detail-stale-count', `${groupAlert.staleCount} 部`);
+    setText('detail-data-confirm', `${groupAlert.needsDataConfirmCount} 部`);
+    setText(
+      'detail-night-count',
+      !hasHistoryInput
+        ? '資料不足'
+        : !historyIndexValid
+        ? '歷史不可用'
+        : groupAlert.nightJudgedCount === 0
+        ? groupAlert.nightUnavailableCount > 0
+          ? '歷史不可用'
+          : '資料不足'
+        : `${groupAlert.nightAlertCount} 部`
+    );
+    setText(
+      'detail-continuous-count',
+      !hasHistoryInput
+        ? '資料不足'
+        : !historyIndexValid
+        ? '歷史不可用'
+        : groupAlert.continuousJudgedCount === 0
+        ? groupAlert.continuousUnavailableCount > 0
+          ? '歷史不可用'
+          : '資料不足'
+        : `${groupAlert.continuousLowCount} 部`
+    );
+    setText(
+      'detail-history-notice',
+      !hasHistoryInput
+        ? '歷史資料不足，尚無法判斷半夜沒充飽／連續低電量。'
+        : !historyIndexValid
+        ? '整份歷史輸入結構錯誤或含未知裝置 ID，本車已停用歷史推論（保留單時點電量分級與待檢查統計）。'
+        : `獨立歷史測試：半夜沒充飽已判定 ${groupAlert.nightJudgedCount} 部（觸發 ${groupAlert.nightAlertCount} 部；不足 ${groupAlert.nightInsufficientCount}、不可用 ${groupAlert.nightUnavailableCount}、待確認排除 ${groupAlert.nightExcludedQualityCount}）；連續低電量已判定 ${groupAlert.continuousJudgedCount} 部（觸發 ${groupAlert.continuousLowCount} 部；不足 ${groupAlert.continuousInsufficientCount}、不可用 ${groupAlert.continuousUnavailableCount}、待確認排除 ${groupAlert.continuousExcludedQualityCount}）。`
+    );
+
     const shelvesContainer = document.getElementById('device-shelves-container');
     if (shelvesContainer) {
       const upperSlice = sortedDevices.slice(0, SHELF_SLOTS);
@@ -1031,8 +1232,8 @@
 
       const fragment = document.createDocumentFragment();
       fragment.append(
-        buildShelfSection('上層（第 1–16 格）', upperMeta, upperSlice, group.color, 1),
-        buildShelfSection('下層（第 17–32 格）', lowerMeta, lowerSlice, group.color, 17)
+        buildShelfSection('上層（第 1–16 格）', upperMeta, upperSlice, group.color, 1, alertResult),
+        buildShelfSection('下層（第 17–32 格）', lowerMeta, lowerSlice, group.color, 17, alertResult)
       );
       shelvesContainer.replaceChildren(fragment);
     }
@@ -1062,7 +1263,7 @@
     document.documentElement.dataset.appState = 'ready';
   }
 
-  function renderAdminDetail(validated) {
+  function renderAdminDetail(validated, alertResult) {
     const { refMs, groups, devicesByGroup } = validated;
     const group = groups.find((g) => g.groupId === 'admin' && g.kind === 'admin');
     if (!group) {
@@ -1073,6 +1274,9 @@
       });
       return;
     }
+
+    syncHistoryTestBanner(alertResult);
+    const adminAlert = alertResult.adminSummary;
 
     const adminDevices = [...(devicesByGroup.get('admin') || [])].sort((a, b) =>
       a.deviceId < b.deviceId ? -1 : a.deviceId > b.deviceId ? 1 : 0
@@ -1111,12 +1315,17 @@
       `其中 ${stats.overlapCount} 部與未知電量重疊`
     );
 
+    setText('admin-critical-count', `${adminAlert.criticalCount} 部`);
+    setText('admin-low-count', `${adminAlert.lowCount} 部`);
+    setText('admin-stale-count', `${adminAlert.staleCount} 部`);
+    setText('admin-data-confirm', `${adminAlert.needsDataConfirmCount} 部`);
+
     const rolesContainer = document.getElementById('admin-roles-container');
     if (rolesContainer) {
       const fragment = document.createDocumentFragment();
       ADMIN_ROLE_SECTIONS.forEach((spec) => {
         const roleDevices = adminDevices.filter((d) => d.adminRole === spec.role);
-        fragment.append(buildAdminRoleSection(spec, roleDevices, group.color));
+        fragment.append(buildAdminRoleSection(spec, roleDevices, group.color, alertResult));
       });
       rolesContainer.replaceChildren(fragment);
     }
@@ -1157,6 +1366,29 @@
       return;
     }
 
+    const alertsEngine = globalThis.KLES_ALERTS_ENGINE;
+    if (!alertsEngine || typeof alertsEngine.evaluateDatasetAlerts !== 'function') {
+      renderError(['找不到電量警示計算模組（public/assets/js/alerts.js）。'], {
+        showBackLink: false,
+        refMs: result.refMs,
+        heading: '無法顯示監控內容：電量警示模組未載入',
+      });
+      return;
+    }
+
+    const alertResult = alertsEngine.evaluateDatasetAlerts(
+      result.rawDataset,
+      globalThis.KLES_MOCK_HISTORY_INPUT
+    );
+    if (!alertResult || !alertResult.ok) {
+      renderError(['電量警示計算模組執行失敗。'], {
+        showBackLink: false,
+        refMs: result.refMs,
+        heading: '無法顯示監控內容：警示計算異常',
+      });
+      return;
+    }
+
     const route = resolveRoute(window.location.search);
     if (!route.ok) {
       renderError(route.errors, {
@@ -1168,11 +1400,11 @@
     }
 
     if (route.mode === 'cart-detail') {
-      renderCartDetail(result, route.cartId);
+      renderCartDetail(result, route.cartId, alertResult);
     } else if (route.mode === 'admin-detail') {
-      renderAdminDetail(result);
+      renderAdminDetail(result, alertResult);
     } else {
-      renderOverview(result);
+      renderOverview(result, alertResult);
     }
   }
 

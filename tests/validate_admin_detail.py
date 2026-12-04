@@ -64,10 +64,12 @@ def format_tw_time_compact(iso_utc):
 
 def classify_admin_slot(batt, ts):
     if batt is None or ts is None:
-        return "unknown", ("無回報" if ts is None else "未知")
+        return ("unreported" if ts is None else "unknown"), ("無回報" if ts is None else "未知")
+    if batt < 20:
+        return "critical", "電量危險"
     if batt < 50:
-        return "low", "低電量"
-    return "normal", "≥50%"
+        return "low", "電量偏低"
+    return "ok", "≥50%"
 
 
 def compute_expected_admin(source_data):
@@ -143,6 +145,7 @@ def run_validation(repo_root):
     mock_js_path = repo_root / "public" / "assets" / "js" / "mock-devices.js"
     index_html_path = repo_root / "public" / "index.html"
     app_css_path = repo_root / "public" / "assets" / "css" / "app.css"
+    alerts_js_path = repo_root / "public" / "assets" / "js" / "alerts.js"
     app_js_path = repo_root / "public" / "assets" / "js" / "app.js"
     overview_doc_path = repo_root / "docs" / "overview-ui.md"
     cart_doc_path = repo_root / "docs" / "cart-detail-ui.md"
@@ -153,6 +156,7 @@ def run_validation(repo_root):
         index_html_path,
         app_css_path,
         app_js_path,
+        alerts_js_path,
         overview_doc_path,
         cart_doc_path,
         admin_doc_path,
@@ -228,8 +232,8 @@ def run_validation(repo_root):
         sec_errs.append("missing admin-detail-content or relative back link in public/index.html")
     if "非實體平板車・不參與平板車充電異常判斷" not in html_text:
         sec_errs.append("missing non-physical-cart notice in public/index.html")
-    if "'≥50%'" not in app_js_text or "renderAdminDetail" not in app_js_text:
-        sec_errs.append("missing admin >=50% label or renderAdminDetail in app.js")
+    if "'≥50%'" not in texts[alerts_js_path] or "renderAdminDetail" not in app_js_text:
+        sec_errs.append("missing admin >=50% label in alerts.js or renderAdminDetail in app.js")
     if "repeat(8, minmax(0, 1fr))" not in css_text or "repeat(3, minmax(0, 1fr))" not in css_text:
         sec_errs.append("missing 8/4/3 admin-role-grid responsive columns in app.css")
 
