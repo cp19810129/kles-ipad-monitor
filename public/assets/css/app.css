@@ -1,0 +1,128 @@
+:root {
+  --bg-page: #f5f7fa;
+  --bg-card: #ffffff;
+  --text-main: #1f2937;
+  --text-muted: #4b5563;
+  --border-subtle: #d1d5db;
+  --badge-bg: #eef2ff;
+  --badge-text: #3730a3;
+  --status-bg: #f0fdf4;
+  --status-border: #86efac;
+  --status-text: #166534;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+  line-height: 1.6;
+  color: var(--text-main);
+  background-color: var(--bg-page);
+}
+
+.container {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.site-header {
+  background-color: var(--bg-card);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 1.75rem 0 1.5rem;
+}
+
+.status-badge {
+  display: inline-block;
+  margin: 0 0 0.75rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background-color: var(--badge-bg);
+  color: var(--badge-text);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.site-header h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 3.5vw, 2rem);
+  line-height: 1.3;
+}
+
+.subtitle {
+  margin: 0.5rem 0 0;
+  color: var(--text-muted);
+  font-size: 1rem;
+}
+
+main.container {
+  flex: 1;
+  padding-top: 1.75rem;
+  padding-bottom: 2rem;
+}
+
+.notice-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+}
+
+.notice-card h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+}
+
+.notice-card p {
+  margin: 0 0 1rem;
+}
+
+.notice-list {
+  margin: 0 0 1.25rem;
+  padding-left: 1.25rem;
+}
+
+.notice-list li + li {
+  margin-top: 0.35rem;
+}
+
+.app-status {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--status-border);
+  background-color: var(--status-bg);
+  color: var(--status-text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.site-footer {
+  border-top: 1px solid var(--border-subtle);
+  padding: 1rem 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+@media (max-width: 480px) {
+  .site-header {
+    padding: 1.25rem 0 1rem;
+  }
+
+  .notice-card {
+    padding: 1.125rem;
+  }
+}
