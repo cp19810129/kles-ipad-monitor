@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "1.0.0-mock",
+  "isMock": true,
+  "referenceTime": "2026-12-04T02:00:00Z",
+  "description": "獨立異常與邊界輸入測試案例（全為虛構資料，不混入 226 部有效基準設備）。",
+  "cases": [
+    {
+      "caseId": "CASE-CART3-RETIRED-EXCLUDE",
+      "category": "retired_exclusion_candidate",
+      "expectedDecision": "isolate_by_id",
+      "note": "第3車報廢設備排除候選（完全虛構 ID），契約要求僅能依獨立識別碼於後端隔離排除，不混入第3車有效 29 部，不使用真實序號或正式排除清單。",
+      "records": [
+        {"deviceId":"MOCK-EDGE-CART3-RETIRED-001","groupId":"cart-3","displayName":"虛構異常案例-平板車3-同名裝置範例","studentNumber":null,"adminRole":null,"batteryLevel":null,"lastInventoryAt":null,"mockExclusionCandidate":true}
+      ]
+    },
+    {
+      "caseId": "CASE-CART3-SAME-NAME-VALID",
+      "category": "same_display_name_different_id",
+      "expectedDecision": "allow_distinct_id",
+      "note": "與報廢候選同 displayName 但具不同唯一識別碼之有效候選，確認未來不得依裝置名稱排除，且同名不同 ID 不視為重複。",
+      "records": [
+        {"deviceId":"MOCK-EDGE-CART3-VALID-002","groupId":"cart-3","displayName":"虛構異常案例-平板車3-同名裝置範例","studentNumber":"059","adminRole":null,"batteryLevel":82,"lastInventoryAt":"2026-12-04T01:40:00Z"}
+      ]
+    },
+    {
+      "caseId": "CASE-DUPLICATE-ID",
+      "category": "duplicate_device_id",
+      "expectedDecision": "reject",
+      "note": "兩筆輸入共用相同 deviceId，應觸發重複識別碼拒絕規則。",
+      "records": [
+        {"deviceId":"MOCK-EDGE-DUP-001","groupId":"cart-1","displayName":"虛構異常案例-重複識別碼-A","studentNumber":"001","adminRole":null,"batteryLevel":80,"lastInventoryAt":"2026-12-04T01:50:00Z"},
+        {"deviceId":"MOCK-EDGE-DUP-001","groupId":"cart-1","displayName":"虛構異常案例-重複識別碼-B","studentNumber":"002","adminRole":null,"batteryLevel":75,"lastInventoryAt":"2026-12-04T01:48:00Z"}
+      ]
+    },
+    {
+      "caseId": "CASE-UNKNOWN-GROUP",
+      "category": "unknown_group_id",
+      "expectedDecision": "reject",
+      "note": "使用未定義的 groupId（cart-99），應觸發未知群組拒絕規則。",
+      "records": [
+        {"deviceId":"MOCK-EDGE-UNK-GROUP-001","groupId":"cart-99","displayName":"虛構異常案例-未知群組","studentNumber":"001","adminRole":null,"batteryLevel":70,"lastInventoryAt":"2026-12-04T01:30:00Z"}
+      ]
+    },
+    {
+      "caseId": "CASE-BATTERY-NEGATIVE",
+      "category": "battery_out_of_range_negative",
+      "expectedDecision": "reject",
+      "note": "電量為負數（-1），超出 0–100 允許整數範圍，應拒絕。",
+      "records": [
+        {"deviceId":"MOCK-EDGE-BATT-NEG-001","groupId":"cart-2","displayName":"虛構異常案例-負數電量","studentNumber":"030","adminRole":null,"batteryLevel":-1,"lastInventoryAt":"2026-12-04T01:30:00Z"}
+      ]
+    },
+    {
+      "caseId": "CASE-BATTERY-OVER-100",
+      "category": "battery_out_of_range_over_100",
+      "expectedDecision": "reject",
+      "note": "電量超過上限（101），超出 0–100 允許整數範圍，應拒絕。",
+      "records": [
+        {"deviceId":"MOCK-EDGE-BATT-OVER-001","groupId":"cart-4","displayName":"虛構異常案例-超過100電量","studentNumber":"088","adminRole":null,"batteryLevel":101,"lastInventoryAt":"2026-12-04T01:30:00Z"}
+      ]
+    },
+    {
+      "caseId": "CASE-INVALID-TIMESTAMP",
+      "category": "invalid_timestamp",
+      "expectedDecision": "reject",
+      "note": "非法 ISO 8601 UTC 時間字串，應拒絕。",
+      "records": [
+        {"deviceId":"MOCK-EDGE-BAD-TIME-001","groupId":"cart-5","displayName":"虛構異常案例-非法時間","studentNumber":"117","adminRole":null,"batteryLevel":64,"lastInventoryAt":"2026-13-40T99:00:00Z"}
+      ]
+    },
+    {
+      "caseId": "CASE-FUTURE-TIMESTAMP",
+      "category": "future_timestamp",
+      "expectedDecision": "reject",
+      "note": "回報時間晚於固定測試基準 referenceTime（2026-12-04T02:00:00Z），應拒絕。",
+      "records": [
+        {"deviceId":"MOCK-EDGE-FUTURE-TIME-001","groupId":"cart-6","displayName":"虛構異常案例-未來時間","studentNumber":"146","adminRole":null,"batteryLevel":90,"lastInventoryAt":"2026-12-04T02:05:00Z"}
+      ]
+    }
+  ]
+}
