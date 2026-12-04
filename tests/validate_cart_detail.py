@@ -252,8 +252,9 @@ def run_validation(repo_root):
         sec_errs.append("missing whitelist route resolver in app.js")
     if 'href="./index.html"' not in html_text:
         sec_errs.append("missing relative back link ./index.html in public/index.html")
-    if "查看詳情（下一階段）" not in app_js_text or ".disabled = true" not in app_js_text:
-        sec_errs.append("admin disabled button safeguard missing in app.js")
+    # Step 05-03: admin entry enabled via ?view=admin while ?cart=admin remains rejected
+    if "?view=admin" not in app_js_text or "cartId === 'admin'" not in app_js_text:
+        sec_errs.append("admin ?view=admin route or ?cart=admin rejection missing in app.js")
     if "repeat(16, minmax(0, 1fr))" not in css_text:
         sec_errs.append("missing 16-column shelf grid in app.css")
     if "createBatteryIconSvg" not in app_js_text or "createElementNS" not in app_js_text:

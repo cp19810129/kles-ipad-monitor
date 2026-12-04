@@ -465,8 +465,9 @@ def run_validation(repo_root):
         if pat.search(mock_js_text):
             sec_errs.append(f"mock-devices.js matched forbidden pattern '{label}'")
 
-    if "查看詳情（下一階段）" not in app_js_text or ".disabled = true" not in app_js_text:
-        sec_errs.append("app.js missing disabled next-stage detail button safeguard")
+    # Step 05-03: admin entry enabled via ?view=admin (replacing prior disabled placeholder button)
+    if "detail-link" not in app_js_text or "?view=admin" not in app_js_text:
+        sec_errs.append("app.js missing active detail-link / ?view=admin navigation")
     if "'無資料'" not in app_js_text:
         sec_errs.append("app.js missing '無資料' zero-valid-battery fallback")
 
@@ -477,9 +478,9 @@ def run_validation(repo_root):
             sec_errs.append(f"secret/Jamf pattern matched in {path.relative_to(repo_root)}")
 
     record(
-        "Safe DOM APIs, disabled placeholder & secret/Jamf scan",
+        "Safe DOM APIs, detail-link navigation & secret/Jamf scan",
         len(sec_errs) == 0,
-        "0 unsafe DOM/network sinks, 0 secret/Jamf patterns, disabled detail button & '無資料' fallback verified"
+        "0 unsafe DOM/network sinks, 0 secret/Jamf patterns, active detail links & '無資料' fallback verified"
         if not sec_errs
         else "; ".join(sec_errs),
     )

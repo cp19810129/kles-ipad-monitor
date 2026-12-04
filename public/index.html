@@ -190,6 +190,67 @@
         <div id="device-shelves-container" class="shelves-container" aria-label="平板車上下兩層 32 格位置配置"></div>
       </section>
     </div>
+
+    <div id="admin-detail-content" hidden>
+      <nav class="detail-nav" aria-label="頁面導覽">
+        <a id="admin-back-link" class="back-link" href="./index.html">← 返回全校總覽</a>
+      </nav>
+
+      <section id="admin-detail-header-card" class="cart-detail-hero" aria-labelledby="admin-detail-title">
+        <div class="cart-detail-hero-top">
+          <div class="cart-detail-title-wrap">
+            <span class="group-kind-tag">行政專用・非實體車</span>
+            <h2 id="admin-detail-title" class="cart-detail-title"></h2>
+            <p id="admin-detail-subtitle" class="cart-detail-range">非實體平板車・不參與平板車充電異常判斷</p>
+            <p class="group-card-note">依角色分區顯示虛構測試流水號（非真實設備編號或職員姓名），不補空槽位</p>
+          </div>
+          <p id="admin-app-status" class="app-status" role="status"></p>
+        </div>
+
+        <div class="detail-kpi-grid" aria-label="行政專用電量與回報摘要">
+          <article class="kpi-card kpi-card-primary">
+            <h3 class="kpi-label">平均電量</h3>
+            <p id="admin-avg-battery" class="kpi-value"></p>
+            <p id="admin-avg-battery-sub" class="kpi-sub"></p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">設備數</h3>
+            <p id="admin-device-count" class="kpi-value"></p>
+            <p class="kpi-sub">行政專用有效基準</p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">有效電量</h3>
+            <p id="admin-valid-battery" class="kpi-value"></p>
+            <p id="admin-valid-battery-sub" class="kpi-sub"></p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">未知電量</h3>
+            <p id="admin-unknown-battery" class="kpi-value"></p>
+            <p class="kpi-sub">電量為 null，不以 0 代替</p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">無回報時間</h3>
+            <p id="admin-no-report-time" class="kpi-value"></p>
+            <p id="admin-no-report-time-sub" class="kpi-sub"></p>
+          </article>
+        </div>
+      </section>
+
+      <section class="overview-section" aria-labelledby="admin-roles-heading">
+        <div class="section-header">
+          <h2 id="admin-roles-heading">行政角色分區明細</h2>
+          <p class="section-desc">依校長（2 部）、主任（7 部）、組長及其他行政（15 部）分三區自然排列；沿用暫定 50% 視覺分級（標示「≥50%」或「低電量」），不宣稱充電正常或異常（非即時電量）。</p>
+        </div>
+
+        <div class="status-legend" aria-label="行政電量視覺圖例說明">
+          <span class="legend-item legend-normal">≥50%（暫定視覺分級）</span>
+          <span class="legend-item legend-low">低電量（&lt;50%）</span>
+          <span class="legend-item legend-unknown">未知／無回報（非 0%）</span>
+        </div>
+
+        <div id="admin-roles-container" class="shelves-container" aria-label="行政專用三個角色分區"></div>
+      </section>
+    </div>
   </main>
 
   <footer class="site-footer">

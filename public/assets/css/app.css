@@ -836,6 +836,23 @@ main.container {
   color: #64748b;
 }
 
+.admin-role-grid {
+  padding: 0.85rem;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.admin-role-grid .device-slot {
+  padding: 0.65rem 0.45rem;
+  gap: 0.35rem;
+}
+
+.admin-role-grid .slot-number {
+  font-size: 0.98rem;
+  overflow-wrap: anywhere;
+}
+
 .site-footer {
   border-top: 1px solid var(--border-subtle);
   background-color: var(--bg-surface);
@@ -868,6 +885,10 @@ main.container {
   .shelf-grid {
     grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: 0.45rem;
+  }
+
+  .admin-role-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .group-card-title {
@@ -921,6 +942,12 @@ main.container {
     padding: 0.55rem;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.4rem;
+  }
+
+  .admin-role-grid {
+    padding: 0.65rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
   }
 
   .device-slot {

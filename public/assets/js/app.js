@@ -434,21 +434,14 @@
     const footer = document.createElement('footer');
     footer.className = 'group-card-footer';
 
-    if (group.kind === 'cart') {
-      const detailLink = document.createElement('a');
-      detailLink.className = 'detail-link';
-      detailLink.href = `?cart=${encodeURIComponent(group.groupId)}`;
-      detailLink.textContent = '查看詳情';
-      footer.append(detailLink);
-    } else {
-      const detailBtn = document.createElement('button');
-      detailBtn.type = 'button';
-      detailBtn.className = 'detail-btn';
-      detailBtn.disabled = true;
-      detailBtn.setAttribute('aria-disabled', 'true');
-      detailBtn.textContent = '查看詳情（下一階段）';
-      footer.append(detailBtn);
-    }
+    const detailLink = document.createElement('a');
+    detailLink.className = 'detail-link';
+    detailLink.href =
+      group.kind === 'cart'
+        ? `?cart=${encodeURIComponent(group.groupId)}`
+        : '?view=admin';
+    detailLink.textContent = '查看詳情';
+    footer.append(detailLink);
 
     card.append(header, body, footer);
     return card;
@@ -466,7 +459,13 @@
     return `${datePart}\n${timePart}`;
   }
 
-  function classifyDeviceSlot(device) {
+  const ADMIN_ROLE_SECTIONS = [
+    { role: 'principal', title: '校長', prefix: '校長' },
+    { role: 'director', title: '主任', prefix: '主任' },
+    { role: 'staff', title: '組長及其他行政', prefix: '行政' },
+  ];
+
+  function classifyDeviceSlot(device, normalLabel = '正常') {
     if (device.batteryLevel === null || device.lastInventoryAt === null) {
       return {
         state: 'unknown',
@@ -483,7 +482,7 @@
     }
     return {
       state: 'normal',
-      statusTag: '正常',
+      statusTag: normalLabel,
       batteryText: `${device.batteryLevel}%`,
     };
   }
@@ -576,17 +575,27 @@
     return svg;
   }
 
-  function buildDeviceSlot(device) {
-    const info = classifyDeviceSlot(device);
+  function buildDeviceSlot(device, options = {}) {
+    const {
+      labelText = device.studentNumber,
+      normalLabel = '正常',
+      labelField = 'student-number',
+    } = options;
+    const info = classifyDeviceSlot(device, normalLabel);
     const slot = document.createElement('article');
     slot.className = `device-slot slot-${info.state}`;
-    slot.dataset.studentNumber = device.studentNumber;
+    if (device.studentNumber !== null) {
+      slot.dataset.studentNumber = device.studentNumber;
+    }
+    if (device.adminRole !== null) {
+      slot.dataset.adminRole = device.adminRole;
+    }
     slot.dataset.slotState = info.state;
 
     const numEl = document.createElement('span');
     numEl.className = 'slot-number';
-    numEl.dataset.field = 'student-number';
-    numEl.textContent = device.studentNumber;
+    numEl.dataset.field = labelField;
+    numEl.textContent = labelText;
 
     const tagEl = document.createElement('span');
     tagEl.className = 'slot-status-tag';
@@ -669,6 +678,43 @@
     return section;
   }
 
+  function buildAdminRoleSection(roleSpec, roleDevices, groupColor) {
+    const section = document.createElement('section');
+    section.className = 'shelf-section';
+    section.dataset.adminRole = roleSpec.role;
+
+    const header = document.createElement('header');
+    header.className = 'shelf-header';
+    header.style.setProperty('--group-bg', groupColor);
+
+    const title = document.createElement('h3');
+    title.className = 'shelf-title';
+    title.textContent = roleSpec.title;
+
+    const meta = document.createElement('p');
+    meta.className = 'shelf-meta';
+    meta.textContent = `${roleDevices.length} 部（台灣時間 UTC+8）`;
+
+    header.append(title, meta);
+
+    const grid = document.createElement('div');
+    grid.className = 'admin-role-grid';
+
+    roleDevices.forEach((dev, idx) => {
+      const seqLabel = `${roleSpec.prefix}${String(idx + 1).padStart(2, '0')}`;
+      grid.append(
+        buildDeviceSlot(dev, {
+          labelText: seqLabel,
+          normalLabel: '≥50%',
+          labelField: 'admin-label',
+        })
+      );
+    });
+
+    section.append(header, grid);
+    return section;
+  }
+
   function resolveRoute(searchString) {
     if (!searchString) {
       return { ok: true, mode: 'overview', cartId: null };
@@ -676,29 +722,47 @@
 
     const params = new URLSearchParams(searchString);
     const keys = Array.from(params.keys());
-    if (keys.length !== 1 || keys[0] !== 'cart') {
+    if (keys.length !== 1) {
       return {
         ok: false,
-        errors: ['查詢參數不合法：僅允許單一白名單參數 cart=cart-1 至 cart-7，不可包含額外或重複參數。'],
+        errors: ['查詢參數不合法：僅允許單一白名單參數 cart=cart-1..cart-7 或 view=admin，不可混合、重複或附加額外參數。'],
       };
     }
 
-    const cartId = params.get('cart');
-    if (cartId === 'admin') {
-      return {
-        ok: false,
-        errors: ['「行政專用」明細查詢尚未於本階段開放，請返回全校總覽檢視。'],
-      };
+    const key = keys[0];
+    if (key === 'view') {
+      if (params.get('view') !== 'admin') {
+        return {
+          ok: false,
+          errors: ['指定的檢視參數不在允許清單（僅允許 view=admin）內，系統已中止渲染。'],
+        };
+      }
+      return { ok: true, mode: 'admin-detail', cartId: null };
     }
 
-    if (!ALLOWED_CART_ROUTES.has(cartId)) {
-      return {
-        ok: false,
-        errors: ['指定的平板車代碼不在允許清單（cart-1 至 cart-7）內，系統已中止渲染。'],
-      };
+    if (key === 'cart') {
+      const cartId = params.get('cart');
+      if (cartId === 'admin') {
+        return {
+          ok: false,
+          errors: ['行政專用非實體平板車，不支援 cart=admin 參數；請使用首頁「行政專用」入口或 view=admin 檢視。'],
+        };
+      }
+
+      if (!ALLOWED_CART_ROUTES.has(cartId)) {
+        return {
+          ok: false,
+          errors: ['指定的平板車代碼不在允許清單（cart-1 至 cart-7）內，系統已中止渲染。'],
+        };
+      }
+
+      return { ok: true, mode: 'cart-detail', cartId };
     }
 
-    return { ok: true, mode: 'cart-detail', cartId };
+    return {
+      ok: false,
+      errors: ['查詢參數不合法：僅允許單一白名單參數 cart=cart-1..cart-7 或 view=admin。'],
+    };
   }
 
   function setText(id, value) {
@@ -731,6 +795,11 @@
       detailEl.hidden = true;
     }
 
+    const adminEl = document.getElementById('admin-detail-content');
+    if (adminEl) {
+      adminEl.hidden = true;
+    }
+
     const cardsGrid = document.getElementById('group-cards-grid');
     if (cardsGrid) {
       cardsGrid.replaceChildren();
@@ -739,6 +808,11 @@
     const shelvesContainer = document.getElementById('device-shelves-container');
     if (shelvesContainer) {
       shelvesContainer.replaceChildren();
+    }
+
+    const adminRolesContainer = document.getElementById('admin-roles-container');
+    if (adminRolesContainer) {
+      adminRolesContainer.replaceChildren();
     }
 
     const metricIds = [
@@ -768,6 +842,16 @@
       'detail-unknown-battery',
       'detail-no-report-time',
       'detail-no-report-time-sub',
+      'admin-detail-title',
+      'admin-app-status',
+      'admin-avg-battery',
+      'admin-avg-battery-sub',
+      'admin-device-count',
+      'admin-valid-battery',
+      'admin-valid-battery-sub',
+      'admin-unknown-battery',
+      'admin-no-report-time',
+      'admin-no-report-time-sub',
     ];
     metricIds.forEach((id) => setText(id, ''));
 
@@ -854,6 +938,11 @@
     const detailEl = document.getElementById('cart-detail-content');
     if (detailEl) {
       detailEl.hidden = true;
+    }
+
+    const adminEl = document.getElementById('admin-detail-content');
+    if (adminEl) {
+      adminEl.hidden = true;
     }
 
     const overviewEl = document.getElementById('overview-content');
@@ -958,6 +1047,11 @@
       overviewEl.hidden = true;
     }
 
+    const adminEl = document.getElementById('admin-detail-content');
+    if (adminEl) {
+      adminEl.hidden = true;
+    }
+
     const detailEl = document.getElementById('cart-detail-content');
     if (detailEl) {
       detailEl.hidden = false;
@@ -965,6 +1059,90 @@
 
     document.title = `${group.label}｜菓林國小平板車電量監控系統｜V1 TEST`;
     document.documentElement.dataset.viewMode = 'cart-detail';
+    document.documentElement.dataset.appState = 'ready';
+  }
+
+  function renderAdminDetail(validated) {
+    const { refMs, groups, devicesByGroup } = validated;
+    const group = groups.find((g) => g.groupId === 'admin' && g.kind === 'admin');
+    if (!group) {
+      renderError(['找不到「行政專用」群組定義。'], {
+        showBackLink: true,
+        refMs,
+        heading: '無法顯示行政專用明細：找不到群組定義',
+      });
+      return;
+    }
+
+    const adminDevices = [...(devicesByGroup.get('admin') || [])].sort((a, b) =>
+      a.deviceId < b.deviceId ? -1 : a.deviceId > b.deviceId ? 1 : 0
+    );
+    const stats = computeBatteryStats(adminDevices);
+
+    setText('reference-time-value', formatTaiwanTime(refMs));
+    setText(
+      'admin-app-status',
+      `已載入 ${group.label} 離線虛構測試資料（${adminDevices.length} 部，未發出網路請求）。`
+    );
+
+    const heroCard = document.getElementById('admin-detail-header-card');
+    if (heroCard) {
+      heroCard.style.setProperty('--group-bg', group.color);
+    }
+
+    setText('admin-detail-title', group.label);
+    setText('admin-avg-battery', stats.averageText);
+    setText(
+      'admin-avg-battery-sub',
+      stats.validCount > 0
+        ? `以 ${stats.validCount} 部有效電量計算（含 0% 共 ${stats.zeroBatteryCount} 部）`
+        : '無有效電量資料，不以 0 代替未知'
+    );
+    setText('admin-device-count', `${stats.totalCount} 部`);
+    setText('admin-valid-battery', `${stats.validCount} 部`);
+    setText(
+      'admin-valid-battery-sub',
+      `非 null 合法電量（含 0% 共 ${stats.zeroBatteryCount} 部）`
+    );
+    setText('admin-unknown-battery', `${stats.unknownBatteryCount} 部`);
+    setText('admin-no-report-time', `${stats.noReportTimeCount} 部`);
+    setText(
+      'admin-no-report-time-sub',
+      `其中 ${stats.overlapCount} 部與未知電量重疊`
+    );
+
+    const rolesContainer = document.getElementById('admin-roles-container');
+    if (rolesContainer) {
+      const fragment = document.createDocumentFragment();
+      ADMIN_ROLE_SECTIONS.forEach((spec) => {
+        const roleDevices = adminDevices.filter((d) => d.adminRole === spec.role);
+        fragment.append(buildAdminRoleSection(spec, roleDevices, group.color));
+      });
+      rolesContainer.replaceChildren(fragment);
+    }
+
+    const errorPanel = document.getElementById('error-panel');
+    if (errorPanel) {
+      errorPanel.hidden = true;
+    }
+
+    const overviewEl = document.getElementById('overview-content');
+    if (overviewEl) {
+      overviewEl.hidden = true;
+    }
+
+    const detailEl = document.getElementById('cart-detail-content');
+    if (detailEl) {
+      detailEl.hidden = true;
+    }
+
+    const adminEl = document.getElementById('admin-detail-content');
+    if (adminEl) {
+      adminEl.hidden = false;
+    }
+
+    document.title = `${group.label}｜菓林國小平板車電量監控系統｜V1 TEST`;
+    document.documentElement.dataset.viewMode = 'admin-detail';
     document.documentElement.dataset.appState = 'ready';
   }
 
@@ -984,13 +1162,15 @@
       renderError(route.errors, {
         showBackLink: true,
         refMs: result.refMs,
-        heading: '無法顯示平板車明細：網址查詢參數無效',
+        heading: '無法顯示明細：網址查詢參數無效',
       });
       return;
     }
 
     if (route.mode === 'cart-detail') {
       renderCartDetail(result, route.cartId);
+    } else if (route.mode === 'admin-detail') {
+      renderAdminDetail(result);
     } else {
       renderOverview(result);
     }
