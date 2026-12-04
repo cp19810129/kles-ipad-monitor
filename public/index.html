@@ -143,6 +143,35 @@
         </div>
       </section>
 
+      <section class="overview-section" aria-labelledby="overview-inspection-heading">
+        <details id="overview-inspection-details" class="inspection-details">
+          <summary id="overview-inspection-summary" class="inspection-summary">
+            <span class="inspection-summary-main">
+              <h2 id="overview-inspection-heading" class="inspection-summary-title">巡車待檢查清單</h2>
+              <span id="overview-inspection-summary-counts" class="inspection-summary-counts"></span>
+            </span>
+            <span class="inspection-summary-hint">點擊或按 Enter／空白鍵展開檢視（僅列學生車 1–7，不含行政專用）</span>
+          </summary>
+          <div class="inspection-body">
+            <p id="overview-inspection-notice" class="inspection-notice"></p>
+            <div class="inspection-subpanel">
+              <div class="inspection-subpanel-header">
+                <h3 class="inspection-subpanel-title">待檢查（可能需檢查）</h3>
+                <span id="overview-needs-check-list-count" class="inspection-count-pill"></span>
+              </div>
+              <div id="overview-needs-check-list" class="inspection-list" aria-label="全校待檢查平板清單"></div>
+            </div>
+            <div class="inspection-subpanel">
+              <div class="inspection-subpanel-header">
+                <h3 class="inspection-subpanel-title">資料待確認（非充電異常）</h3>
+                <span id="overview-data-confirm-list-count" class="inspection-count-pill inspection-count-confirm"></span>
+              </div>
+              <div id="overview-data-confirm-list" class="inspection-list" aria-label="全校資料待確認平板清單"></div>
+            </div>
+          </div>
+        </details>
+      </section>
+
       <section class="overview-section" aria-labelledby="groups-heading">
         <div class="section-header">
           <h2 id="groups-heading">各監控入口總覽</h2>
@@ -226,6 +255,35 @@
           </div>
           <p id="detail-history-notice" class="history-notice-pill"></p>
         </div>
+      </section>
+
+      <section class="overview-section" aria-labelledby="detail-inspection-heading">
+        <details id="detail-inspection-details" class="inspection-details" open>
+          <summary id="detail-inspection-summary" class="inspection-summary">
+            <span class="inspection-summary-main">
+              <h2 id="detail-inspection-heading" class="inspection-summary-title">本車巡車待檢查清單</h2>
+              <span id="detail-inspection-summary-counts" class="inspection-summary-counts"></span>
+            </span>
+            <span class="inspection-summary-hint">點擊或按 Enter／空白鍵收合／展開（按實體槽位升冪排列）</span>
+          </summary>
+          <div class="inspection-body">
+            <p id="detail-inspection-notice" class="inspection-notice"></p>
+            <div class="inspection-subpanel">
+              <div class="inspection-subpanel-header">
+                <h3 class="inspection-subpanel-title">待檢查（可能需檢查）</h3>
+                <span id="detail-needs-check-list-count" class="inspection-count-pill"></span>
+              </div>
+              <div id="detail-needs-check-list" class="inspection-list" aria-label="本車待檢查平板清單"></div>
+            </div>
+            <div class="inspection-subpanel">
+              <div class="inspection-subpanel-header">
+                <h3 class="inspection-subpanel-title">資料待確認（非充電異常）</h3>
+                <span id="detail-data-confirm-list-count" class="inspection-count-pill inspection-count-confirm"></span>
+              </div>
+              <div id="detail-data-confirm-list" class="inspection-list" aria-label="本車資料待確認平板清單"></div>
+            </div>
+          </div>
+        </details>
       </section>
 
       <section class="overview-section" aria-labelledby="device-list-heading">

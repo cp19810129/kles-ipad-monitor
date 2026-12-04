@@ -923,6 +923,19 @@
       adminRolesContainer.replaceChildren();
     }
 
+    const inspectionContainers = [
+      'overview-needs-check-list',
+      'overview-data-confirm-list',
+      'detail-needs-check-list',
+      'detail-data-confirm-list',
+    ];
+    inspectionContainers.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.replaceChildren();
+      }
+    });
+
     const metricIds = [
       'metric-cart-count',
       'metric-entry-count',
@@ -938,6 +951,10 @@
       'metric-no-report-time',
       'metric-no-report-time-sub',
       'overview-history-notice',
+      'overview-inspection-summary-counts',
+      'overview-inspection-notice',
+      'overview-needs-check-list-count',
+      'overview-data-confirm-list-count',
       'metric-needs-check',
       'metric-critical-battery',
       'metric-low-battery',
@@ -965,6 +982,10 @@
       'detail-night-count',
       'detail-continuous-count',
       'detail-history-notice',
+      'detail-inspection-summary-counts',
+      'detail-inspection-notice',
+      'detail-needs-check-list-count',
+      'detail-data-confirm-list-count',
       'admin-detail-title',
       'admin-app-status',
       'admin-avg-battery',
@@ -1012,6 +1033,205 @@
     const banner = document.getElementById('history-test-banner');
     if (banner) {
       banner.hidden = !alertResult.hasHistoryInput;
+    }
+  }
+
+  function buildInspectionReasons(alertEval) {
+    const reasons = [];
+    if (alertEval.needsCheck) {
+      if (alertEval.batteryTier === 'critical') {
+        reasons.push({ text: '電量危險（0–19%）', cls: 'reason-critical' });
+      } else if (alertEval.batteryTier === 'low') {
+        reasons.push({ text: '電量偏低（20–49%）', cls: 'reason-low' });
+      }
+      if (alertEval.nightAlert) {
+        reasons.push({
+          text: alertEval.nightDateTw ? `半夜沒充飽（${alertEval.nightDateTw}）` : '半夜沒充飽',
+          cls: 'reason-history',
+        });
+      }
+      if (alertEval.continuousLowAlert) {
+        reasons.push({ text: '連續低電量', cls: 'reason-history' });
+      }
+      return reasons;
+    }
+
+    if (alertEval.isNoReport) {
+      reasons.push({ text: '無回報', cls: 'reason-confirm' });
+    } else if (alertEval.isUnknownBattery) {
+      reasons.push({ text: '未知電量', cls: 'reason-confirm' });
+    }
+    if (alertEval.isStale) {
+      reasons.push({ text: '很久沒回報（舊資料）', cls: 'reason-stale' });
+    }
+    return reasons;
+  }
+
+  function collectInspectionLists(cartGroups, devicesByGroup, alertResult) {
+    const needsCheckItems = [];
+    const dataConfirmItems = [];
+
+    cartGroups.forEach((group) => {
+      if (group.kind !== 'cart') {
+        return;
+      }
+      const rawList = devicesByGroup.get(group.groupId) || [];
+      const sorted = [...rawList].sort(
+        (a, b) => Number(a.studentNumber) - Number(b.studentNumber)
+      );
+
+      sorted.forEach((dev, idx) => {
+        const alertEval = alertResult.byDeviceId.get(dev.deviceId);
+        if (!alertEval || alertEval.kind !== 'cart') {
+          return;
+        }
+        const slotIndex = idx + 1;
+        const slotLabel =
+          slotIndex <= SHELF_SLOTS ? `上層第 ${slotIndex} 格` : `下層第 ${slotIndex} 格`;
+        let timeText = '無回報';
+        if (dev.lastInventoryAt !== null) {
+          const tsMs = parseIsoUtcMs(dev.lastInventoryAt);
+          if (tsMs !== null) {
+            timeText = formatTaiwanTime(tsMs);
+          }
+        }
+        const baseItem = {
+          groupId: group.groupId,
+          groupLabel: group.label,
+          studentNumber: dev.studentNumber,
+          slotIndex,
+          slotLabel,
+          batteryText: alertEval.batteryText,
+          timeText,
+          reasons: buildInspectionReasons(alertEval),
+          isHistoryUnavailable:
+            alertEval.history && alertEval.history.status === 'history_unavailable',
+        };
+
+        if (alertEval.needsCheck) {
+          needsCheckItems.push(baseItem);
+        } else if (alertEval.needsDataConfirm) {
+          dataConfirmItems.push(baseItem);
+        }
+      });
+    });
+
+    return { needsCheckItems, dataConfirmItems };
+  }
+
+  function createInspectionCell(labelText, valueText, extraClass = '', fieldName = '') {
+    const cell = document.createElement('div');
+    cell.className = extraClass ? `inspection-cell ${extraClass}` : 'inspection-cell';
+
+    const label = document.createElement('span');
+    label.className = 'inspection-cell-label';
+    label.textContent = labelText;
+
+    const val = document.createElement('span');
+    val.className = extraClass.includes('num')
+      ? 'inspection-cell-value inspection-num'
+      : 'inspection-cell-value';
+    if (fieldName) {
+      val.dataset.field = fieldName;
+    }
+    val.textContent = valueText;
+
+    cell.append(label, val);
+    return cell;
+  }
+
+  function buildInspectionRow(item, listType) {
+    const row = document.createElement('article');
+    row.className =
+      listType === 'data-confirm'
+        ? 'inspection-row inspection-row-confirm'
+        : 'inspection-row';
+    row.dataset.groupId = item.groupId;
+    row.dataset.studentNumber = item.studentNumber;
+    row.dataset.slotIndex = String(item.slotIndex);
+    row.dataset.listType = listType;
+
+    const reasonsCell = document.createElement('div');
+    reasonsCell.className = 'inspection-cell inspection-cell-reasons';
+    const reasonsLabel = document.createElement('span');
+    reasonsLabel.className = 'inspection-cell-label';
+    reasonsLabel.textContent = listType === 'data-confirm' ? '待確認原因（非充電異常）' : '警示原因';
+    const reasonsWrap = document.createElement('div');
+    reasonsWrap.className = 'inspection-reasons';
+    reasonsWrap.dataset.field = 'reasons';
+    item.reasons.forEach((r) => {
+      const badge = document.createElement('span');
+      badge.className = `inspection-reason-badge ${r.cls}`;
+      badge.textContent = r.text;
+      reasonsWrap.append(badge);
+    });
+    reasonsCell.append(reasonsLabel, reasonsWrap);
+
+    row.append(
+      createInspectionCell('平板車', item.groupLabel, '', 'group-label'),
+      createInspectionCell('編號', item.studentNumber, 'inspection-cell-num', 'student-number'),
+      createInspectionCell('實體槽位', item.slotLabel, '', 'slot-label'),
+      createInspectionCell('電量', item.batteryText, 'inspection-cell-num', 'battery-level'),
+      createInspectionCell('最後回報（UTC+8）', item.timeText, '', 'last-inventory-at'),
+      reasonsCell
+    );
+    return row;
+  }
+
+  function renderInspectionPanel(ids, lists, alertResult) {
+    const { needsCheckItems, dataConfirmItems } = lists;
+    const { hasHistoryInput, historyIndexValid } = alertResult;
+
+    setText(
+      ids.summaryCountsId,
+      `待檢查 ${needsCheckItems.length} 部｜資料待確認 ${dataConfirmItems.length} 部`
+    );
+    setText(ids.needsCheckCountId, `${needsCheckItems.length} 部`);
+    setText(ids.dataConfirmCountId, `${dataConfirmItems.length} 部`);
+
+    const noticeEl = document.getElementById(ids.noticeId);
+    if (noticeEl) {
+      noticeEl.className = 'inspection-notice';
+      if (!hasHistoryInput) {
+        noticeEl.classList.add('notice-warn');
+        noticeEl.textContent =
+          'V1 TEST 固定基準時間快照（非即時）：目前僅載入單時點資料，歷史資料不足，尚無法判斷半夜沒充飽／連續低電量（不視為充電正常）。';
+      } else if (!historyIndexValid) {
+        noticeEl.classList.add('notice-error');
+        noticeEl.textContent =
+          'V1 TEST 固定基準時間快照（非即時）：歷史輸入格式錯誤或含未知裝置 ID，歷史不可用；以下保留單時點電量／新鮮度清單。';
+      } else {
+        noticeEl.textContent =
+          'V1 TEST 固定基準時間快照（非即時）：已套用獨立虛構歷史測試資料（單車與全校清單均已去重，且與資料待確認清單互斥）。';
+      }
+    }
+
+    const checkEl = document.getElementById(ids.needsCheckListId);
+    if (checkEl) {
+      if (needsCheckItems.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'inspection-empty';
+        empty.textContent = '目前可判定資料無待檢查項目';
+        checkEl.replaceChildren(empty);
+      } else {
+        const frag = document.createDocumentFragment();
+        needsCheckItems.forEach((item) => frag.append(buildInspectionRow(item, 'needs-check')));
+        checkEl.replaceChildren(frag);
+      }
+    }
+
+    const confirmEl = document.getElementById(ids.dataConfirmListId);
+    if (confirmEl) {
+      if (dataConfirmItems.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'inspection-empty';
+        empty.textContent = '目前無資料待確認項目';
+        confirmEl.replaceChildren(empty);
+      } else {
+        const frag = document.createDocumentFragment();
+        dataConfirmItems.forEach((item) => frag.append(buildInspectionRow(item, 'data-confirm')));
+        confirmEl.replaceChildren(frag);
+      }
     }
   }
 
@@ -1077,6 +1297,24 @@
     setText('metric-stale-devices', `${studentSummary.staleCount} 部`);
     setText('metric-unknown-noreport', `${studentSummary.unknownOrNoReportCount} 部`);
     setText('metric-data-confirm', `${studentSummary.needsDataConfirmCount} 部`);
+
+    const overviewInspectionLists = collectInspectionLists(
+      cartGroups,
+      devicesByGroup,
+      alertResult
+    );
+    renderInspectionPanel(
+      {
+        summaryCountsId: 'overview-inspection-summary-counts',
+        noticeId: 'overview-inspection-notice',
+        needsCheckCountId: 'overview-needs-check-list-count',
+        dataConfirmCountId: 'overview-data-confirm-list-count',
+        needsCheckListId: 'overview-needs-check-list',
+        dataConfirmListId: 'overview-data-confirm-list',
+      },
+      overviewInspectionLists,
+      alertResult
+    );
 
     const cardsGrid = document.getElementById('group-cards-grid');
     if (cardsGrid) {
@@ -1217,6 +1455,20 @@
         : !historyIndexValid
         ? '整份歷史輸入結構錯誤或含未知裝置 ID，本車已停用歷史推論（保留單時點電量分級與待檢查統計）。'
         : `獨立歷史測試：半夜沒充飽已判定 ${groupAlert.nightJudgedCount} 部（觸發 ${groupAlert.nightAlertCount} 部；不足 ${groupAlert.nightInsufficientCount}、不可用 ${groupAlert.nightUnavailableCount}、待確認排除 ${groupAlert.nightExcludedQualityCount}）；連續低電量已判定 ${groupAlert.continuousJudgedCount} 部（觸發 ${groupAlert.continuousLowCount} 部；不足 ${groupAlert.continuousInsufficientCount}、不可用 ${groupAlert.continuousUnavailableCount}、待確認排除 ${groupAlert.continuousExcludedQualityCount}）。`
+    );
+
+    const cartInspectionLists = collectInspectionLists([group], devicesByGroup, alertResult);
+    renderInspectionPanel(
+      {
+        summaryCountsId: 'detail-inspection-summary-counts',
+        noticeId: 'detail-inspection-notice',
+        needsCheckCountId: 'detail-needs-check-list-count',
+        dataConfirmCountId: 'detail-data-confirm-list-count',
+        needsCheckListId: 'detail-needs-check-list',
+        dataConfirmListId: 'detail-data-confirm-list',
+      },
+      cartInspectionLists,
+      alertResult
     );
 
     const shelvesContainer = document.getElementById('device-shelves-container');
