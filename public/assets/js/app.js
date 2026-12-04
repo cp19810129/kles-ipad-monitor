@@ -21,6 +21,15 @@
     'jamfId',
   ];
   const ALLOWED_ADMIN_ROLES = new Set(['principal', 'director', 'staff']);
+  const ALLOWED_CART_ROUTES = new Set([
+    'cart-1',
+    'cart-2',
+    'cart-3',
+    'cart-4',
+    'cart-5',
+    'cart-6',
+    'cart-7',
+  ]);
   const ISO_UTC_REGEX = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})Z$/;
   const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
   const STUDENT_NUM_REGEX = /^\d{3}$/;
@@ -425,16 +434,271 @@
     const footer = document.createElement('footer');
     footer.className = 'group-card-footer';
 
-    const detailBtn = document.createElement('button');
-    detailBtn.type = 'button';
-    detailBtn.className = 'detail-btn';
-    detailBtn.disabled = true;
-    detailBtn.setAttribute('aria-disabled', 'true');
-    detailBtn.textContent = '查看詳情（下一階段）';
+    if (group.kind === 'cart') {
+      const detailLink = document.createElement('a');
+      detailLink.className = 'detail-link';
+      detailLink.href = `?cart=${encodeURIComponent(group.groupId)}`;
+      detailLink.textContent = '查看詳情';
+      footer.append(detailLink);
+    } else {
+      const detailBtn = document.createElement('button');
+      detailBtn.type = 'button';
+      detailBtn.className = 'detail-btn';
+      detailBtn.disabled = true;
+      detailBtn.setAttribute('aria-disabled', 'true');
+      detailBtn.textContent = '查看詳情（下一階段）';
+      footer.append(detailBtn);
+    }
 
-    footer.append(detailBtn);
     card.append(header, body, footer);
     return card;
+  }
+
+  const SHELF_SLOTS = 16;
+  const LOW_BATTERY_DISPLAY_CUTOFF = 50;
+  const SVG_NS = ['http:', '', 'www.w3.org', '2000', 'svg'].join('/');
+
+  function formatTaiwanTimeCompact(utcMs) {
+    const tw = new Date(utcMs + TW_OFFSET_MS);
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const datePart = `${tw.getUTCFullYear()}-${pad2(tw.getUTCMonth() + 1)}-${pad2(tw.getUTCDate())}`;
+    const timePart = `${pad2(tw.getUTCHours())}:${pad2(tw.getUTCMinutes())}:${pad2(tw.getUTCSeconds())}`;
+    return `${datePart}\n${timePart}`;
+  }
+
+  function classifyDeviceSlot(device) {
+    if (device.batteryLevel === null || device.lastInventoryAt === null) {
+      return {
+        state: 'unknown',
+        statusTag: device.lastInventoryAt === null ? '無回報' : '未知',
+        batteryText: device.batteryLevel === null ? '未知' : `${device.batteryLevel}%`,
+      };
+    }
+    if (device.batteryLevel < LOW_BATTERY_DISPLAY_CUTOFF) {
+      return {
+        state: 'low',
+        statusTag: '低電量',
+        batteryText: `${device.batteryLevel}%`,
+      };
+    }
+    return {
+      state: 'normal',
+      statusTag: '正常',
+      batteryText: `${device.batteryLevel}%`,
+    };
+  }
+
+  function createSvgEl(tag, attrs) {
+    const el = document.createElementNS(SVG_NS, tag);
+    Object.keys(attrs).forEach((k) => {
+      el.setAttribute(k, String(attrs[k]));
+    });
+    return el;
+  }
+
+  function createBatteryIconSvg(state, batteryLevel) {
+    const svg = createSvgEl('svg', {
+      class: 'battery-icon-svg',
+      viewBox: '0 0 38 20',
+      width: '38',
+      height: '20',
+      'aria-hidden': 'true',
+      focusable: 'false',
+    });
+
+    const strokeColor =
+      state === 'normal' ? '#166534' : state === 'low' ? '#991b1b' : '#5b21b6';
+    const bodyFill = '#ffffff';
+    const levelFill = state === 'normal' ? '#22c55e' : '#ef4444';
+
+    svg.append(
+      createSvgEl('rect', {
+        x: 1.5,
+        y: 2.5,
+        width: 31,
+        height: 15,
+        rx: 2.5,
+        fill: bodyFill,
+        stroke: strokeColor,
+        'stroke-width': 1.8,
+        ...(state === 'unknown' ? { 'stroke-dasharray': '3 2' } : {}),
+      }),
+      createSvgEl('rect', {
+        x: 33.5,
+        y: 6.5,
+        width: 3,
+        height: 7,
+        rx: 1,
+        fill: strokeColor,
+      })
+    );
+
+    if (state === 'unknown' || batteryLevel === null) {
+      const qText = createSvgEl('text', {
+        x: 17,
+        y: 13.5,
+        'text-anchor': 'middle',
+        'font-size': '11',
+        'font-weight': '800',
+        fill: strokeColor,
+      });
+      qText.textContent = '?';
+      svg.append(qText);
+    } else {
+      const maxInnerW = 26;
+      const fillW = Math.max(0, Math.min(maxInnerW, (maxInnerW * batteryLevel) / 100));
+      if (fillW > 0) {
+        svg.append(
+          createSvgEl('rect', {
+            x: 4,
+            y: 5,
+            width: fillW.toFixed(1),
+            height: 10,
+            rx: 1.2,
+            fill: levelFill,
+          })
+        );
+      }
+      if (state === 'low') {
+        const warnText = createSvgEl('text', {
+          x: 23,
+          y: 13.5,
+          'text-anchor': 'middle',
+          'font-size': '10.5',
+          'font-weight': '800',
+          fill: '#991b1b',
+        });
+        warnText.textContent = '!';
+        svg.append(warnText);
+      }
+    }
+
+    return svg;
+  }
+
+  function buildDeviceSlot(device) {
+    const info = classifyDeviceSlot(device);
+    const slot = document.createElement('article');
+    slot.className = `device-slot slot-${info.state}`;
+    slot.dataset.studentNumber = device.studentNumber;
+    slot.dataset.slotState = info.state;
+
+    const numEl = document.createElement('span');
+    numEl.className = 'slot-number';
+    numEl.dataset.field = 'student-number';
+    numEl.textContent = device.studentNumber;
+
+    const tagEl = document.createElement('span');
+    tagEl.className = 'slot-status-tag';
+    tagEl.dataset.field = 'status-tag';
+    tagEl.textContent = info.statusTag;
+
+    const iconWrap = document.createElement('div');
+    iconWrap.className = 'battery-icon-wrap';
+    iconWrap.append(createBatteryIconSvg(info.state, device.batteryLevel));
+
+    const battEl = document.createElement('span');
+    battEl.className = 'slot-battery-text';
+    battEl.dataset.field = 'battery-level';
+    battEl.textContent = info.batteryText;
+
+    const timeEl = document.createElement('span');
+    timeEl.className = 'slot-time-text';
+    timeEl.dataset.field = 'last-inventory-at';
+    if (device.lastInventoryAt !== null) {
+      const tsMs = parseIsoUtcMs(device.lastInventoryAt);
+      if (tsMs !== null) {
+        timeEl.textContent = formatTaiwanTimeCompact(tsMs);
+        timeEl.title = `最後回報時間：${formatTaiwanTime(tsMs)}`;
+      } else {
+        timeEl.textContent = '無回報';
+      }
+    } else {
+      timeEl.textContent = '無回報';
+    }
+
+    slot.append(numEl, tagEl, iconWrap, battEl, timeEl);
+    return slot;
+  }
+
+  function buildEmptySlot(slotNumber) {
+    const slot = document.createElement('div');
+    slot.className = 'device-slot slot-empty';
+    slot.dataset.slotState = 'empty';
+    slot.dataset.slotIndex = String(slotNumber);
+
+    const label = document.createElement('span');
+    label.className = 'slot-empty-label';
+    label.textContent = '空槽位';
+
+    slot.append(label);
+    return slot;
+  }
+
+  function buildShelfSection(titleText, metaText, devicesSlice, groupColor, startSlotIndex) {
+    const section = document.createElement('section');
+    section.className = 'shelf-section';
+    section.dataset.shelfStart = String(startSlotIndex);
+
+    const header = document.createElement('header');
+    header.className = 'shelf-header';
+    header.style.setProperty('--group-bg', groupColor);
+
+    const title = document.createElement('h3');
+    title.className = 'shelf-title';
+    title.textContent = titleText;
+
+    const meta = document.createElement('p');
+    meta.className = 'shelf-meta';
+    meta.textContent = metaText;
+
+    header.append(title, meta);
+
+    const grid = document.createElement('div');
+    grid.className = 'shelf-grid';
+
+    for (let i = 0; i < SHELF_SLOTS; i += 1) {
+      if (i < devicesSlice.length) {
+        grid.append(buildDeviceSlot(devicesSlice[i]));
+      } else {
+        grid.append(buildEmptySlot(startSlotIndex + i));
+      }
+    }
+
+    section.append(header, grid);
+    return section;
+  }
+
+  function resolveRoute(searchString) {
+    if (!searchString) {
+      return { ok: true, mode: 'overview', cartId: null };
+    }
+
+    const params = new URLSearchParams(searchString);
+    const keys = Array.from(params.keys());
+    if (keys.length !== 1 || keys[0] !== 'cart') {
+      return {
+        ok: false,
+        errors: ['查詢參數不合法：僅允許單一白名單參數 cart=cart-1 至 cart-7，不可包含額外或重複參數。'],
+      };
+    }
+
+    const cartId = params.get('cart');
+    if (cartId === 'admin') {
+      return {
+        ok: false,
+        errors: ['「行政專用」明細查詢尚未於本階段開放，請返回全校總覽檢視。'],
+      };
+    }
+
+    if (!ALLOWED_CART_ROUTES.has(cartId)) {
+      return {
+        ok: false,
+        errors: ['指定的平板車代碼不在允許清單（cart-1 至 cart-7）內，系統已中止渲染。'],
+      };
+    }
+
+    return { ok: true, mode: 'cart-detail', cartId };
   }
 
   function setText(id, value) {
@@ -444,18 +708,37 @@
     }
   }
 
-  function renderError(errors) {
+  function renderError(errors, options = {}) {
+    const { showBackLink = false, refMs = null, heading = '無法顯示監控內容' } = options;
+
     document.documentElement.dataset.appState = 'error';
-    setText('reference-time-value', '無法取得（資料未載入或不合法）');
+    document.documentElement.dataset.viewMode = 'error';
+    document.title = '錯誤｜菓林國小平板車電量監控系統｜V1 TEST';
+
+    setText(
+      'reference-time-value',
+      refMs !== null ? formatTaiwanTime(refMs) : '無法取得（資料未載入或不合法）'
+    );
+    setText('error-heading', heading);
 
     const overviewEl = document.getElementById('overview-content');
     if (overviewEl) {
       overviewEl.hidden = true;
     }
 
+    const detailEl = document.getElementById('cart-detail-content');
+    if (detailEl) {
+      detailEl.hidden = true;
+    }
+
     const cardsGrid = document.getElementById('group-cards-grid');
     if (cardsGrid) {
       cardsGrid.replaceChildren();
+    }
+
+    const shelvesContainer = document.getElementById('device-shelves-container');
+    if (shelvesContainer) {
+      shelvesContainer.replaceChildren();
     }
 
     const metricIds = [
@@ -473,6 +756,18 @@
       'metric-no-report-time',
       'metric-no-report-time-sub',
       'app-status',
+      'cart-detail-title',
+      'cart-detail-range',
+      'cart-detail-note',
+      'detail-app-status',
+      'detail-avg-battery',
+      'detail-avg-battery-sub',
+      'detail-device-count',
+      'detail-valid-battery',
+      'detail-valid-battery-sub',
+      'detail-unknown-battery',
+      'detail-no-report-time',
+      'detail-no-report-time-sub',
     ];
     metricIds.forEach((id) => setText(id, ''));
 
@@ -484,6 +779,11 @@
         li.textContent = msg;
         detailsList.append(li);
       });
+    }
+
+    const errorActions = document.getElementById('error-actions');
+    if (errorActions) {
+      errorActions.hidden = !showBackLink;
     }
 
     const errorPanel = document.getElementById('error-panel');
@@ -551,21 +851,149 @@
       errorPanel.hidden = true;
     }
 
+    const detailEl = document.getElementById('cart-detail-content');
+    if (detailEl) {
+      detailEl.hidden = true;
+    }
+
     const overviewEl = document.getElementById('overview-content');
     if (overviewEl) {
       overviewEl.hidden = false;
     }
 
+    document.title = '菓林國小平板車電量監控系統｜V1 TEST';
+    document.documentElement.dataset.viewMode = 'overview';
+    document.documentElement.dataset.appState = 'ready';
+  }
+
+  function renderCartDetail(validated, cartId) {
+    const { refMs, groups, devicesByGroup } = validated;
+    const group = groups.find((g) => g.groupId === cartId && g.kind === 'cart');
+    if (!group) {
+      renderError(['找不到指定的平板車群組定義。'], {
+        showBackLink: true,
+        refMs,
+        heading: '無法顯示平板車明細：找不到指定群組',
+      });
+      return;
+    }
+
+    const rawList = devicesByGroup.get(cartId) || [];
+    const sortedDevices = [...rawList].sort(
+      (a, b) => Number(a.studentNumber) - Number(b.studentNumber)
+    );
+    const stats = computeBatteryStats(sortedDevices);
+
+    setText('reference-time-value', formatTaiwanTime(refMs));
+    setText(
+      'detail-app-status',
+      `已載入 ${group.label} 離線虛構測試資料（${sortedDevices.length} 部，未發出網路請求）。`
+    );
+
+    const heroCard = document.getElementById('cart-detail-header-card');
+    if (heroCard) {
+      heroCard.style.setProperty('--group-bg', group.color);
+    }
+
+    setText('cart-detail-title', group.label);
+    setText('cart-detail-range', computeStudentRangeText(sortedDevices));
+
+    const noteEl = document.getElementById('cart-detail-note');
+    if (noteEl) {
+      if (group.groupId === 'cart-3') {
+        noteEl.textContent = `有效基準 ${sortedDevices.length} 部（不含報廢排除候選）`;
+        noteEl.hidden = false;
+      } else {
+        noteEl.textContent = '';
+        noteEl.hidden = true;
+      }
+    }
+
+    setText('detail-avg-battery', stats.averageText);
+    setText(
+      'detail-avg-battery-sub',
+      stats.validCount > 0
+        ? `以 ${stats.validCount} 部有效電量計算（含 0% 共 ${stats.zeroBatteryCount} 部）`
+        : '無有效電量資料，不以 0 代替未知'
+    );
+    setText('detail-device-count', `${stats.totalCount} 部`);
+    setText('detail-valid-battery', `${stats.validCount} 部`);
+    setText(
+      'detail-valid-battery-sub',
+      `非 null 合法電量（含 0% 共 ${stats.zeroBatteryCount} 部）`
+    );
+    setText('detail-unknown-battery', `${stats.unknownBatteryCount} 部`);
+    setText('detail-no-report-time', `${stats.noReportTimeCount} 部`);
+    setText(
+      'detail-no-report-time-sub',
+      `其中 ${stats.overlapCount} 部與未知電量重疊`
+    );
+
+    const shelvesContainer = document.getElementById('device-shelves-container');
+    if (shelvesContainer) {
+      const upperSlice = sortedDevices.slice(0, SHELF_SLOTS);
+      const lowerSlice = sortedDevices.slice(SHELF_SLOTS, SHELF_SLOTS * 2);
+      const upperMeta = `${upperSlice.length} 台／共 ${SHELF_SLOTS} 格（台灣時間 UTC+8）`;
+      const lowerEmpty = SHELF_SLOTS - lowerSlice.length;
+      const lowerMeta =
+        lowerEmpty > 0
+          ? `${lowerSlice.length} 台 ＋ 保留 ${lowerEmpty} 空槽／共 ${SHELF_SLOTS} 格（台灣時間 UTC+8）`
+          : `${lowerSlice.length} 台／共 ${SHELF_SLOTS} 格（台灣時間 UTC+8）`;
+
+      const fragment = document.createDocumentFragment();
+      fragment.append(
+        buildShelfSection('上層（第 1–16 格）', upperMeta, upperSlice, group.color, 1),
+        buildShelfSection('下層（第 17–32 格）', lowerMeta, lowerSlice, group.color, 17)
+      );
+      shelvesContainer.replaceChildren(fragment);
+    }
+
+    const errorPanel = document.getElementById('error-panel');
+    if (errorPanel) {
+      errorPanel.hidden = true;
+    }
+
+    const overviewEl = document.getElementById('overview-content');
+    if (overviewEl) {
+      overviewEl.hidden = true;
+    }
+
+    const detailEl = document.getElementById('cart-detail-content');
+    if (detailEl) {
+      detailEl.hidden = false;
+    }
+
+    document.title = `${group.label}｜菓林國小平板車電量監控系統｜V1 TEST`;
+    document.documentElement.dataset.viewMode = 'cart-detail';
     document.documentElement.dataset.appState = 'ready';
   }
 
   function initApp() {
     const result = validateDataset(globalThis.KLES_MOCK_DEVICES_DATA);
     if (!result.ok) {
-      renderError(result.errors);
+      renderError(result.errors, {
+        showBackLink: false,
+        refMs: null,
+        heading: '無法顯示監控內容：測試資料未載入或不合法',
+      });
       return;
     }
-    renderOverview(result);
+
+    const route = resolveRoute(window.location.search);
+    if (!route.ok) {
+      renderError(route.errors, {
+        showBackLink: true,
+        refMs: result.refMs,
+        heading: '無法顯示平板車明細：網址查詢參數無效',
+      });
+      return;
+    }
+
+    if (route.mode === 'cart-detail') {
+      renderCartDetail(result, route.cartId);
+    } else {
+      renderOverview(result);
+    }
   }
 
   if (document.readyState === 'loading') {

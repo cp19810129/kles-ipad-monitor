@@ -34,9 +34,12 @@
     </noscript>
 
     <section id="error-panel" class="error-panel" role="alert" aria-labelledby="error-heading" hidden>
-      <h2 id="error-heading">無法顯示監控總覽：測試資料未載入或不合法</h2>
+      <h2 id="error-heading">無法顯示監控內容</h2>
       <p id="error-summary" class="error-summary">系統已中止渲染，未顯示任何假設或占位數值。</p>
       <ul id="error-details" class="error-details"></ul>
+      <div id="error-actions" class="error-actions" hidden>
+        <a id="error-back-link" class="back-link" href="./index.html">← 返回全校總覽</a>
+      </div>
       <p class="error-hint">請確認使用本機瀏覽器開啟 <code>public/index.html</code>，且離線測試資料檔 <code>public/assets/js/mock-devices.js</code> 完整可用。</p>
     </section>
 
@@ -123,6 +126,68 @@
             </ul>
           </div>
         </details>
+      </section>
+    </div>
+
+    <div id="cart-detail-content" hidden>
+      <nav class="detail-nav" aria-label="頁面導覽">
+        <a id="detail-back-link" class="back-link" href="./index.html">← 返回全校總覽</a>
+      </nav>
+
+      <section id="cart-detail-header-card" class="cart-detail-hero" aria-labelledby="cart-detail-title">
+        <div class="cart-detail-hero-top">
+          <div class="cart-detail-title-wrap">
+            <span class="group-kind-tag">學生平板車</span>
+            <h2 id="cart-detail-title" class="cart-detail-title"></h2>
+            <p id="cart-detail-range" class="cart-detail-range"></p>
+            <p id="cart-detail-note" class="group-card-note" hidden></p>
+          </div>
+          <p id="detail-app-status" class="app-status" role="status"></p>
+        </div>
+
+        <div class="detail-kpi-grid" aria-label="平板車電量與回報摘要">
+          <article class="kpi-card kpi-card-primary">
+            <h3 class="kpi-label">平均電量</h3>
+            <p id="detail-avg-battery" class="kpi-value"></p>
+            <p id="detail-avg-battery-sub" class="kpi-sub"></p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">設備數</h3>
+            <p id="detail-device-count" class="kpi-value"></p>
+            <p class="kpi-sub">本車有效基準</p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">有效電量</h3>
+            <p id="detail-valid-battery" class="kpi-value"></p>
+            <p id="detail-valid-battery-sub" class="kpi-sub"></p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">未知電量</h3>
+            <p id="detail-unknown-battery" class="kpi-value"></p>
+            <p class="kpi-sub">電量為 null，不以 0 代替</p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">無回報時間</h3>
+            <p id="detail-no-report-time" class="kpi-value"></p>
+            <p id="detail-no-report-time-sub" class="kpi-sub"></p>
+          </article>
+        </div>
+      </section>
+
+      <section class="overview-section" aria-labelledby="device-list-heading">
+        <div class="section-header">
+          <h2 id="device-list-heading">平板車實體位置圖（每排 16 格・上下兩層）</h2>
+          <p class="section-desc">依三位數編號排列於上層（第 1–16 格）與下層（第 17–32 格），保留空槽位；區分正常（≥50%）、低電量（&lt;50%）與未知／無回報狀態（非即時電量，不顯示未核實之充電中狀態）。</p>
+        </div>
+
+        <div class="status-legend" aria-label="狀態圖例說明">
+          <span class="legend-item legend-normal">正常（≥50%）</span>
+          <span class="legend-item legend-low">低電量（&lt;50%）</span>
+          <span class="legend-item legend-unknown">未知／無回報（非 0%）</span>
+          <span class="legend-item legend-empty">保留空槽位</span>
+        </div>
+
+        <div id="device-shelves-container" class="shelves-container" aria-label="平板車上下兩層 32 格位置配置"></div>
       </section>
     </div>
   </main>
