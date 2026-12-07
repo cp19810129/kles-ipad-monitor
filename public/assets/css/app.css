@@ -1345,6 +1345,24 @@ main.container {
   }
 }
 
+@media (min-width: 640px) and (max-width: 959px) {
+  .inspection-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem 0.7rem;
+    padding: 0.65rem 0.75rem;
+  }
+
+  .inspection-cell-reasons {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .inspection-reason-badge {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
 @media (max-width: 639px) {
   .container {
     padding: 0 0.875rem;
