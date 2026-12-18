@@ -1257,7 +1257,7 @@
   }
 
   function renderOverview(validated, alertResult) {
-    const { refMs, groups, devices, devicesByGroup } = validated;
+    const { isLive, refMs, groups, devices, devicesByGroup } = validated;
     const { studentSummary, groupSummaries, hasHistoryInput, historyIndexValid } =
       alertResult;
 
@@ -1278,13 +1278,18 @@
     setText('reference-time-value', formatTaiwanTime(refMs));
     setText(
       'app-status',
-      `已載入本機離線虛構測試資料（${devices.length} 部有效基準設備，未發出網路請求）。`
+      isLive
+        ? `已載入 Jamf Pro 唯讀同步資料（共 ${devices.length} 部納管設備）。`
+        : `已載入本機離線虛構測試資料（${devices.length} 部有效基準設備，未發出網路請求）。`
     );
 
     setText('metric-cart-count', `${cartGroups.length} 台`);
     setText('metric-entry-count', `${groups.length} 個`);
     setText('metric-student-count', `${studentDevices.length} 部`);
-    setText('metric-student-range', computeStudentRangeText(studentDevices));
+    setText(
+      'metric-student-range',
+      isLive ? '平板車 1 至 7 總數' : computeStudentRangeText(studentDevices)
+    );
     setText('metric-admin-count', `${adminDevices.length} 部`);
     setText('metric-total-count', `${devices.length} 部`);
 
@@ -1368,13 +1373,15 @@
       overviewEl.hidden = false;
     }
 
-    document.title = '菓林國小平板車電量監控系統｜V1 TEST';
+    document.title = isLive
+      ? '菓林國小平板車電量監控系統｜LIVE'
+      : '菓林國小平板車電量監控系統｜V1 TEST';
     document.documentElement.dataset.viewMode = 'overview';
     document.documentElement.dataset.appState = 'ready';
   }
 
   function renderCartDetail(validated, cartId, alertResult) {
-    const { refMs, groups, devicesByGroup } = validated;
+    const { isLive, refMs, groups, devicesByGroup } = validated;
     const group = groups.find((g) => g.groupId === cartId && g.kind === 'cart');
     if (!group) {
       renderError(['找不到指定的平板車群組定義。'], {
@@ -1397,7 +1404,9 @@
     setText('reference-time-value', formatTaiwanTime(refMs));
     setText(
       'detail-app-status',
-      `已載入 ${group.label} 離線虛構測試資料（${sortedDevices.length} 部，未發出網路請求）。`
+      isLive
+        ? `已載入 ${group.label} Jamf Pro 唯讀同步資料（共 ${sortedDevices.length} 部）。`
+        : `已載入 ${group.label} 離線虛構測試資料（${sortedDevices.length} 部，未發出網路請求）。`
     );
 
     const heroCard = document.getElementById('cart-detail-header-card');
@@ -1531,13 +1540,15 @@
       detailEl.hidden = false;
     }
 
-    document.title = `${group.label}｜菓林國小平板車電量監控系統｜V1 TEST`;
+    document.title = isLive
+      ? `${group.label}｜菓林國小平板車電量監控系統｜LIVE`
+      : `${group.label}｜菓林國小平板車電量監控系統｜V1 TEST`;
     document.documentElement.dataset.viewMode = 'cart-detail';
     document.documentElement.dataset.appState = 'ready';
   }
 
   function renderAdminDetail(validated, alertResult) {
-    const { refMs, groups, devicesByGroup } = validated;
+    const { isLive, refMs, groups, devicesByGroup } = validated;
     const group = groups.find((g) => g.groupId === 'admin' && g.kind === 'admin');
     if (!group) {
       renderError(['找不到「行政專用」群組定義。'], {
@@ -1559,7 +1570,9 @@
     setText('reference-time-value', formatTaiwanTime(refMs));
     setText(
       'admin-app-status',
-      `已載入 ${group.label} 離線虛構測試資料（${adminDevices.length} 部，未發出網路請求）。`
+      isLive
+        ? `已載入 ${group.label} Jamf Pro 唯讀同步資料（共 ${adminDevices.length} 部）。`
+        : `已載入 ${group.label} 離線虛構測試資料（${adminDevices.length} 部，未發出網路請求）。`
     );
 
     const heroCard = document.getElementById('admin-detail-header-card');
@@ -1623,7 +1636,9 @@
       adminEl.hidden = false;
     }
 
-    document.title = `${group.label}｜菓林國小平板車電量監控系統｜V1 TEST`;
+    document.title = isLive
+      ? `${group.label}｜菓林國小平板車電量監控系統｜LIVE`
+      : `${group.label}｜菓林國小平板車電量監控系統｜V1 TEST`;
     document.documentElement.dataset.viewMode = 'admin-detail';
     document.documentElement.dataset.appState = 'ready';
   }
@@ -1632,6 +1647,10 @@
     const statusBadge = document.querySelector('.status-badge');
     if (statusBadge) {
       statusBadge.textContent = 'LIVE｜Jamf Pro 唯讀同步資料';
+    }
+    const stageBadge = document.querySelector('.stage-badge');
+    if (stageBadge) {
+      stageBadge.hidden = true;
     }
     const subtitle = document.querySelector('.subtitle');
     if (subtitle) {
@@ -1644,6 +1663,14 @@
     const refNote = document.querySelector('.reference-time-note');
     if (refNote) {
       refNote.textContent = '定時同步快照（非即時電量）';
+    }
+    const totalSub = document.querySelector('#overview-content .kpi-card-emphasis .kpi-sub');
+    if (totalSub) {
+      totalSub.textContent = '7 台車 ＋ 行政專用總數';
+    }
+    const footerText = document.querySelector('.site-footer p');
+    if (footerText) {
+      footerText.textContent = '菓林國小平板車電量監控系統（kles-ipad-monitor）｜Jamf Pro 唯讀同步版';
     }
   }
 
