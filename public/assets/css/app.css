@@ -110,6 +110,10 @@ body {
   border: 1.5px solid #f59e0b;
 }
 
+.stage-badge[hidden] {
+  display: none !important;
+}
+
 .history-test-badge[hidden] {
   display: none;
 }
