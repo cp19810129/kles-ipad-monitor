@@ -428,7 +428,11 @@ def run_validation(repo_root):
         else "; ".join(html_errs),
     )
 
-    # 5. Zero external URLs / CDN / fonts in public/
+    # 5. Zero external URLs / CDN / fonts in public/ (except approved footer credit links in index.html)
+    approved_footer_credit_urls = {
+        "https://cagoooo.github.io/Akai/blog/ipad-battery-monitor-141-jamf-charging-cart",
+        "https://hrhr.water64.tw/#pkg-pkg-0ee507f6612141a583b0ad814c4ecd25",
+    }
     ext_errs = []
     for path in (index_html_path, app_css_path, app_js_path, mock_js_path):
         txt = file_texts[path]
@@ -436,6 +440,8 @@ def run_validation(repo_root):
             # Ignore JS single-line comment markers like "// ..." that are not URLs
             start = match.start()
             matched_str = match.group(0)
+            if path == index_html_path and matched_str in approved_footer_credit_urls:
+                continue
             if matched_str.startswith("//"):
                 line_start = txt.rfind("\n", 0, start) + 1
                 prefix_on_line = txt[line_start:start]

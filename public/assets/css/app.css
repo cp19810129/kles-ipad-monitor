@@ -1066,6 +1066,17 @@ main.container {
   margin: 0;
 }
 
+.site-footer .footer-credit {
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+}
+
+.site-footer .footer-credit a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .inspection-details {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);

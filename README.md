@@ -202,4 +202,11 @@ Jamf API 提供的是最後一次收集的電量資料，
 - 保留 GitHub 版本及變更紀錄。
 - 發現資安風險時，暫停相關操作。
 
-最後更新日期：2026/12/03
+## 十一、致謝與來源標註
+
+本專案基於開源分享精神與實務需求建置，僅供桃園市大園區菓林國民小學（菓林國小）校內平板車電量與設備管理使用。系統設計與實作思路謹致謝以下教育先進之公開分享：
+
+- **桃園市石門國小 凱揚老師**：[https://cagoooo.github.io/Akai/blog/ipad-battery-monitor-141-jamf-charging-cart](https://cagoooo.github.io/Akai/blog/ipad-battery-monitor-141-jamf-charging-cart)
+- **大勇國小 瓦特老師**：[https://hrhr.water64.tw/#pkg-pkg-0ee507f6612141a583b0ad814c4ecd25](https://hrhr.water64.tw/#pkg-pkg-0ee507f6612141a583b0ad814c4ecd25)
+
+最後更新日期：2026/12/18

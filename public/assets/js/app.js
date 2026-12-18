@@ -1668,7 +1668,9 @@
     if (totalSub) {
       totalSub.textContent = '7 台車 ＋ 行政專用總數';
     }
-    const footerText = document.querySelector('.site-footer p');
+    const footerText =
+      document.getElementById('footer-status-text') ||
+      document.querySelector('.site-footer p:first-child');
     if (footerText) {
       footerText.textContent = '菓林國小平板車電量監控系統（kles-ipad-monitor）｜Jamf Pro 唯讀同步版';
     }
