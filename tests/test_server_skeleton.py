@@ -4,8 +4,11 @@
 Uses Python standard library only. Performs zero network requests.
 """
 
+import io
+import json
 import sys
 import unittest
+import urllib.error
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -15,7 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from server.config import LiveConfig
+from server.config import JAMF_V2_FIELD_MAPPING, LiveConfig
 from server.contract import (
     FORBIDDEN_PUBLIC_KEYS,
     LIVE_SCHEMA_VERSION,
@@ -26,6 +29,7 @@ from server.contract import (
 )
 from server.jamf_adapter import (
     BackendConfigError,
+    JamfProClient,
     JamfProClientStub,
     OfflineFixtureAdapter,
     SiteScopeViolationError,
@@ -131,21 +135,189 @@ class ServerSkeletonTests(unittest.TestCase):
         with self.assertRaises(BackendConfigError):
             stub_no_url.fetch_group_devices("any")
 
-        stub_no_site = JamfProClientStub(
-            LiveConfig(jamf_base_url="https://jamf.example.invalid", require_site_scope=True)
-        )
-        with self.assertRaises(SiteScopeViolationError):
-            stub_no_site.fetch_group_devices("any")
-
-        stub_ready = JamfProClientStub(
+        stub_no_creds = JamfProClientStub(
             LiveConfig(
                 jamf_base_url="https://jamf.example.invalid",
                 expected_site_name="KLES-Site",
                 require_site_scope=True,
             )
         )
-        with self.assertRaises(NotImplementedError):
-            stub_ready.fetch_group_devices("any")
+        with self.assertRaises(BackendConfigError):
+            stub_no_creds.fetch_group_devices("any")
+
+    def test_variable_fractional_seconds_utc_normalization(self) -> None:
+        for raw_ts, expected in (
+            ("2026-12-04T01:02:03Z", "2026-12-04T01:02:03Z"),
+            ("2026-12-04T01:02:03.4Z", "2026-12-04T01:02:03Z"),
+            ("2026-12-04T01:02:03.45Z", "2026-12-04T01:02:03Z"),
+            ("2026-12-04T01:02:03.456Z", "2026-12-04T01:02:03Z"),
+        ):
+            bat, norm_ts = normalize_inventory_pair(77, raw_ts, REF_DT)
+            self.assertEqual(bat, 77)
+            self.assertEqual(norm_ts, expected)
+
+    def test_jamf_client_oauth_and_basic_fallback_with_pagination(self) -> None:
+        calls = []
+
+        class FakeResponse:
+            def __init__(self, payload: dict) -> None:
+                self._body = json.dumps(payload).encode("utf-8")
+
+            def read(self) -> bytes:
+                return self._body
+
+            def __enter__(self) -> "FakeResponse":
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+        def make_transport(fail_oauth: bool = False):
+            def transport(req, timeout=30):
+                url = req.full_url
+                method = req.get_method()
+                calls.append((method, url))
+                if url.endswith("/api/oauth/token"):
+                    if fail_oauth:
+                        raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, io.BytesIO(b""))
+                    return FakeResponse({"access_token": "SIM-OAUTH-TOK"})
+                if url.endswith("/api/v1/auth/token"):
+                    return FakeResponse({"token": "SIM-BASIC-TOK"})
+                if url.endswith("/api/v1/auth/invalidate-token"):
+                    return FakeResponse({})
+                if url.endswith("/api/v1/jamf-pro-version"):
+                    return FakeResponse({"version": "11.34.1-sim"})
+                if "page=0" in url:
+                    return FakeResponse(
+                        {
+                            "totalCount": 3,
+                            "results": [
+                                {
+                                    "mobileDeviceId": "101",
+                                    "general": {
+                                        "displayName": "KLES-001",
+                                        "lastInventoryUpdateDate": "2026-12-04T01:10:00.5Z",
+                                        "site": {"id": 1, "name": "KLES-Site"},
+                                    },
+                                    "hardware": {"batteryLevel": 95},
+                                },
+                                {
+                                    "mobileDeviceId": "102",
+                                    "general": {
+                                        "displayName": "KLES-002",
+                                        "lastInventoryUpdateDate": "2026-12-04T01:11:00.12Z",
+                                        "site": {"id": 1, "name": "KLES-Site"},
+                                    },
+                                    "hardware": {"batteryLevel": 0},
+                                },
+                            ],
+                        }
+                    )
+                if "page=1" in url:
+                    return FakeResponse(
+                        {
+                            "totalCount": 3,
+                            "results": [
+                                {
+                                    "mobileDeviceId": "103",
+                                    "general": {
+                                        "displayName": "KLES-003",
+                                        "lastInventoryUpdateDate": "2026-12-04T01:12:00.789Z",
+                                        "site": {"id": 1, "name": "KLES-Site"},
+                                    },
+                                    "hardware": {"batteryLevel": 60},
+                                }
+                            ],
+                        }
+                    )
+                if url.endswith("/JSSResource/mobiledevicegroups/id/10"):
+                    return FakeResponse(
+                        {"mobile_device_group": {"mobile_devices": [{"id": 101}, {"id": 102}]}}
+                    )
+                raise AssertionError(f"Unexpected HTTP call: {method} {url}")
+
+            return transport
+
+        cfg = LiveConfig(
+            jamf_base_url="https://jamf.example.invalid",
+            expected_site_name="KLES-Site",
+            group_mapping={"cart-1": "10"},
+            field_mapping=JAMF_V2_FIELD_MAPPING,
+            require_site_scope=True,
+        )
+
+        # 1. OAuth succeeds -> does NOT call invalidate-token
+        with JamfProClient(
+            cfg,
+            client_id="sim-cid",
+            client_secret="sim-csec",
+            username="sim-u",
+            password="sim-p",
+            transport=make_transport(fail_oauth=False),
+        ) as client:
+            self.assertEqual(client.get_jamf_version(), "11.34.1-sim")
+            snapshot, report = run_sync_pipeline(client, cfg, reference_dt=REF_DT)
+            self.assertEqual(report.output_device_count, 2)
+            self.assertEqual(snapshot["devices"][0]["lastInventoryAt"], "2026-12-04T01:10:00Z")
+            self.assertIs(snapshot["devices"][1]["batteryLevel"], 0)
+            with self.assertRaises(PermissionError):
+                client.get("/JSSResource/mobiledevicecommands/command/UpdateInventory")
+
+        self.assertTrue(any(u.endswith("/api/oauth/token") for _, u in calls))
+        self.assertFalse(any(u.endswith("/api/v1/auth/invalidate-token") for _, u in calls))
+
+        # 2. OAuth fails -> falls back to Basic Auth -> MUST call invalidate-token on exit
+        calls.clear()
+        with JamfProClient(
+            cfg,
+            client_id="sim-cid",
+            client_secret="sim-csec",
+            username="sim-u",
+            password="sim-p",
+            transport=make_transport(fail_oauth=True),
+        ) as client:
+            devs = client.fetch_all_mobile_devices(page_size=2)
+            self.assertEqual(len(devs), 3)
+
+        self.assertTrue(any(u.endswith("/api/v1/auth/token") for _, u in calls))
+        self.assertTrue(any(u.endswith("/api/v1/auth/invalidate-token") for _, u in calls))
+
+    def test_jamf_client_multi_site_stop_loss(self) -> None:
+        cfg = LiveConfig(
+            jamf_base_url="https://jamf.example.invalid",
+            expected_site_name="KLES-Site",
+            require_site_scope=True,
+        )
+        client = JamfProClient(cfg)
+        with self.assertRaises(SiteScopeViolationError):
+            client.verify_site_scope(
+                [
+                    {"mobileDeviceId": "1", "general": {"site": {"id": 1, "name": "KLES-Site"}}},
+                    {"mobileDeviceId": "2", "general": {"site": {"id": 2, "name": "KLES-Site"}}},
+                ]
+            )
+
+        # Single-tenant instance with all general.site = None passes when expected_site_name is None
+        cfg_default_site = LiveConfig(
+            jamf_base_url="https://jamf.example.invalid",
+            expected_site_name=None,
+            require_site_scope=True,
+        )
+        client_default = JamfProClient(cfg_default_site)
+        client_default.verify_site_scope(
+            [
+                {"mobileDeviceId": "1", "general": {"site": None}},
+                {"mobileDeviceId": "2", "general": {"site": None}},
+            ]
+        )
+        # Mixed None + non-None site IDs must still be rejected
+        with self.assertRaises(SiteScopeViolationError):
+            client_default.verify_site_scope(
+                [
+                    {"mobileDeviceId": "1", "general": {"site": None}},
+                    {"mobileDeviceId": "2", "general": {"site": {"id": 2, "name": "Other"}}},
+                ]
+            )
 
     def test_contract_rejects_forbidden_keys_and_bool_battery(self) -> None:
         with self.assertRaises(ContractViolationError):

@@ -34,6 +34,7 @@ FORBIDDEN_PUBLIC_KEYS = (
 ALLOWED_ADMIN_ROLES = frozenset(("principal", "director", "staff"))
 ISO_UTC_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 THREE_DIGIT_PATTERN = re.compile(r"^\d{3}$")
+FRACTIONAL_ISO_PATTERN = re.compile(r"^(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2})\.(\d+)(Z|[+-]\d{2}:?\d{2})$")
 
 
 class ContractViolationError(ValueError):
@@ -47,12 +48,18 @@ def format_iso_utc(dt: datetime) -> str:
 
 
 def parse_iso_timestamp(value: Any) -> Optional[datetime]:
-    """Parse an ISO 8601 string (UTC 'Z' or offset) into UTC datetime."""
+    """Parse an ISO 8601 string (UTC 'Z' or offset, variable fractional seconds) into UTC datetime."""
     if not isinstance(value, str):
         return None
     text = value.strip()
     if not text:
         return None
+    frac_match = FRACTIONAL_ISO_PATTERN.match(text)
+    if frac_match:
+        base_dt, frac_digits, tz_part = frac_match.groups()
+        # Normalize fractional seconds to 6 digits (microseconds) for cross-version compatibility.
+        micros = (frac_digits + "000000")[:6]
+        text = f"{base_dt}.{micros}{tz_part}"
     if text.endswith("Z"):
         text = text[:-1] + "+00:00"
     try:

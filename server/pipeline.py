@@ -68,6 +68,18 @@ def normalize_admin_role(raw_role: Any, display_name: str) -> str:
     return "staff"
 
 
+def extract_field(record: Dict[str, Any], key_path: str) -> Any:
+    """Extract a field supporting both flat keys and dotted nested paths (e.g. 'hardware.batteryLevel')."""
+    if key_path in record:
+        return record[key_path]
+    curr: Any = record
+    for part in key_path.split("."):
+        if not isinstance(curr, dict) or part not in curr:
+            return None
+        curr = curr[part]
+    return curr
+
+
 def run_sync_pipeline(
     data_source: JamfDataSource,
     config: LiveConfig,
@@ -98,13 +110,15 @@ def run_sync_pipeline(
 
             # Site-scope stop-loss check when enabled and expected_site_name is set.
             if config.require_site_scope and config.expected_site_name:
-                rec_site = raw.get(fm.site_name_key)
+                rec_site = extract_field(raw, fm.site_name_key)
                 if rec_site != config.expected_site_name:
                     raise SiteScopeViolationError(
                         f"Site mismatch for group {group_id}: expected {config.expected_site_name!r}, got {rec_site!r}"
                     )
 
-            raw_source_id = raw.get(fm.source_id_key)
+            raw_source_id = extract_field(raw, fm.source_id_key)
+            if isinstance(raw_source_id, int) and not isinstance(raw_source_id, bool):
+                raw_source_id = str(raw_source_id)
             if not isinstance(raw_source_id, str) or not raw_source_id.strip():
                 report.rejected_count += 1
                 report.rejected_reasons.append(f"{group_id}: missing {fm.source_id_key}")
@@ -122,15 +136,15 @@ def run_sync_pipeline(
                 continue
             seen_source_ids.add(source_id)
 
-            raw_display = raw.get(fm.display_name_key)
+            raw_display = extract_field(raw, fm.display_name_key)
             display_name = " ".join(str(raw_display).strip().split()) if raw_display is not None else ""
             if not display_name:
                 display_name = f"未命名設備 ({group_meta['label']})"
 
             try:
                 battery, last_inv = normalize_inventory_pair(
-                    raw.get(fm.battery_level_key),
-                    raw.get(fm.last_inventory_key),
+                    extract_field(raw, fm.battery_level_key),
+                    extract_field(raw, fm.last_inventory_key),
                     ref_dt,
                 )
             except ContractViolationError as exc:
@@ -147,7 +161,7 @@ def run_sync_pipeline(
                 admin_role = None
             else:
                 student_number = None
-                admin_role = normalize_admin_role(raw.get(fm.admin_role_key), display_name)
+                admin_role = normalize_admin_role(extract_field(raw, fm.admin_role_key), display_name)
 
             normalized_devices.append(
                 {

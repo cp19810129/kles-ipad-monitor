@@ -47,6 +47,16 @@ class FieldMapping:
     admin_role_key: str = "adminRole"
 
 
+JAMF_V2_FIELD_MAPPING = FieldMapping(
+    source_id_key="mobileDeviceId",
+    display_name_key="general.displayName",
+    battery_level_key="hardware.batteryLevel",
+    last_inventory_key="general.lastInventoryUpdateDate",
+    site_name_key="general.site.name",
+    admin_role_key="userAndLocation.position",
+)
+
+
 @dataclass(frozen=True)
 class LiveConfig:
     """Controlled backend configuration (no plaintext credentials stored here)."""
