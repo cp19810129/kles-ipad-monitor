@@ -1,0 +1,75 @@
+{
+  "description": "Offline simulated Jamf group inventory fixture for server skeleton tests (no real hardware IDs or credentials).",
+  "groups": {
+    "SIM-GROUP-CART-1": [
+      {
+        "sourceId": "SIM-SRC-001",
+        "displayName": "  kles   001 ",
+        "batteryLevel": 100,
+        "lastInventoryAt": "2026-12-04T09:30:00+08:00",
+        "siteName": "KLES-Site"
+      },
+      {
+        "sourceId": "SIM-SRC-002",
+        "displayName": "KLES-002",
+        "batteryLevel": 0,
+        "lastInventoryAt": "2026-12-04T01:00:00Z",
+        "siteName": "KLES-Site"
+      },
+      {
+        "sourceId": "SIM-SRC-003",
+        "displayName": "KLES-003",
+        "batteryLevel": 80,
+        "lastInventoryAt": null,
+        "siteName": "KLES-Site"
+      },
+      {
+        "sourceId": "SIM-SRC-004-FUTURE",
+        "displayName": "KLES-004",
+        "batteryLevel": 50,
+        "lastInventoryAt": "2026-12-04T03:00:00Z",
+        "siteName": "KLES-Site"
+      }
+    ],
+    "SIM-GROUP-CART-3": [
+      {
+        "sourceId": "SIM-SRC-CART3-RETIRED",
+        "displayName": "KLES-059",
+        "batteryLevel": 12,
+        "lastInventoryAt": "2026-12-01T00:00:00Z",
+        "siteName": "KLES-Site"
+      },
+      {
+        "sourceId": "SIM-SRC-CART3-ACTIVE",
+        "displayName": "KLES-059",
+        "batteryLevel": 88,
+        "lastInventoryAt": "2026-12-04T01:45:00Z",
+        "siteName": "KLES-Site"
+      },
+      {
+        "sourceId": "SIM-SRC-CART3-ACTIVE",
+        "displayName": "KLES-059-DUP",
+        "batteryLevel": 88,
+        "lastInventoryAt": "2026-12-04T01:45:00Z",
+        "siteName": "KLES-Site"
+      }
+    ],
+    "SIM-GROUP-ADMIN": [
+      {
+        "sourceId": "SIM-SRC-ADMIN-1",
+        "displayName": "校長室備用",
+        "adminRole": "principal",
+        "batteryLevel": null,
+        "lastInventoryAt": "2026-12-04T01:30:00Z",
+        "siteName": "KLES-Site"
+      },
+      {
+        "sourceId": "SIM-SRC-ADMIN-2",
+        "displayName": "教務主任平板",
+        "batteryLevel": 64,
+        "lastInventoryAt": "2026-12-04T01:40:00Z",
+        "siteName": "KLES-Site"
+      }
+    ]
+  }
+}
