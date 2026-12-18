@@ -6,9 +6,12 @@ Uses Python standard library only. Performs zero network requests.
 
 import io
 import json
+import os
 import sys
+import tempfile
 import unittest
 import urllib.error
+from contextlib import redirect_stdout
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -35,6 +38,7 @@ from server.jamf_adapter import (
     SiteScopeViolationError,
 )
 from server.pipeline import extract_student_number, run_sync_pipeline
+from server.run_sync import parse_exclude_ids, run_cli
 
 
 REF_DT = datetime(2026, 12, 4, 2, 0, 0, tzinfo=timezone.utc)
@@ -318,6 +322,58 @@ class ServerSkeletonTests(unittest.TestCase):
                     {"mobileDeviceId": "2", "general": {"site": {"id": 2, "name": "Other"}}},
                 ]
             )
+
+    def test_run_sync_cli_dry_run_and_deidentified_output(self) -> None:
+        self.assertEqual(parse_exclude_ids("101, 202 , "), frozenset(("101", "202")))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_file = Path(tmpdir) / "live-snapshot.json"
+            js_file = Path(tmpdir) / "live-snapshot.js"
+            prev_exclude = os.environ.get("JAMF_EXCLUDE_IDS")
+            prev_site = os.environ.get("JAMF_SITE_NAME")
+            os.environ["JAMF_EXCLUDE_IDS"] = "SIM-SRC-CART3-RETIRED"
+            os.environ["JAMF_SITE_NAME"] = "KLES-Site"
+            try:
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = run_cli(
+                        [
+                            "--out",
+                            str(out_file),
+                            "--js-out",
+                            str(js_file),
+                            "--dry-run-fixture",
+                            str(FIXTURE_PATH),
+                            "--reference-time",
+                            "2026-12-04T02:00:00Z",
+                        ]
+                    )
+                self.assertEqual(rc, 0)
+                summary = json.loads(buf.getvalue().strip())
+                self.assertEqual(summary["schemaVersion"], LIVE_SCHEMA_VERSION)
+                self.assertIs(summary["isMock"], False)
+                self.assertEqual(summary["excludedRetired"], 1)
+                self.assertEqual(summary["outputDevices"], 6)
+                # Ensure de-identified stdout log contains no device names or raw IDs
+                self.assertNotIn("SIM-SRC-", buf.getvalue())
+                self.assertNotIn("校長", buf.getvalue())
+
+                written = json.loads(out_file.read_text(encoding="utf-8"))
+                self.assertEqual(written["schemaVersion"], LIVE_SCHEMA_VERSION)
+                self.assertIs(written["isMock"], False)
+                self.assertEqual(len(written["devices"]), 6)
+
+                js_text = js_file.read_text(encoding="utf-8")
+                self.assertTrue(js_text.startswith("globalThis.KLES_LIVE_DEVICES_DATA = "))
+                self.assertTrue(js_text.rstrip().endswith(";"))
+            finally:
+                if prev_exclude is None:
+                    os.environ.pop("JAMF_EXCLUDE_IDS", None)
+                else:
+                    os.environ["JAMF_EXCLUDE_IDS"] = prev_exclude
+                if prev_site is None:
+                    os.environ.pop("JAMF_SITE_NAME", None)
+                else:
+                    os.environ["JAMF_SITE_NAME"] = prev_site
 
     def test_contract_rejects_forbidden_keys_and_bool_battery(self) -> None:
         with self.assertRaises(ContractViolationError):

@@ -1,7 +1,9 @@
 (() => {
   'use strict';
 
-  const EXPECTED_SCHEMA_VERSION = '1.0.0-mock';
+  const EXPECTED_MOCK_SCHEMA_VERSION = '1.0.0-mock';
+  const EXPECTED_LIVE_SCHEMA_VERSION = '1.0.0-live';
+  const LIVE_SNAPSHOT_SCRIPT_URL = './assets/js/live-snapshot.js';
   const EXPECTED_GROUP_SPECS = [
     { groupId: 'cart-1', kind: 'cart' },
     { groupId: 'cart-2', kind: 'cart' },
@@ -34,6 +36,7 @@
   const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
   const STUDENT_NUM_REGEX = /^\d{3}$/;
   const MOCK_ID_REGEX = /^MOCK-[A-Z0-9-]+$/;
+  const LIVE_ID_REGEX = /^KLES-[A-Z0-9-]+$/;
   const EDGE_ID_PREFIX = 'MOCK-EDGE-';
   const TW_OFFSET_MS = 8 * 60 * 60 * 1000;
 
@@ -90,11 +93,16 @@
       };
     }
 
-    if (dataset.schemaVersion !== EXPECTED_SCHEMA_VERSION) {
-      errors.push(`schemaVersion 不符預期（收到：${String(dataset.schemaVersion)}）。`);
-    }
-    if (dataset.isMock !== true) {
-      errors.push('isMock 必須為布林值 true，系統拒絕載入非虛構測試資料。');
+    const schemaVer = dataset.schemaVersion;
+    const isMockMode = schemaVer === EXPECTED_MOCK_SCHEMA_VERSION;
+    const isLiveMode = schemaVer === EXPECTED_LIVE_SCHEMA_VERSION;
+
+    if (!isMockMode && !isLiveMode) {
+      errors.push(`schemaVersion 不符預期（收到：${String(schemaVer)}）。`);
+    } else if (isMockMode && dataset.isMock !== true) {
+      errors.push('1.0.0-mock 資料之 isMock 必須為布林值 true。');
+    } else if (isLiveMode && dataset.isMock !== false) {
+      errors.push('1.0.0-live 資料之 isMock 必須為布林值 false，拒絕混入測試標記。');
     }
 
     const refMs = parseIsoUtcMs(dataset.referenceTime);
@@ -170,7 +178,15 @@
       }
 
       const devId = dev.deviceId;
-      if (typeof devId !== 'string' || !MOCK_ID_REGEX.test(devId)) {
+      if (isLiveMode) {
+        if (typeof devId !== 'string' || !LIVE_ID_REGEX.test(devId) || devId.startsWith('MOCK-')) {
+          errors.push(`devices[${i}] 之 live deviceId 格式不合法（須為 KLES-* 前綴且不得混入 MOCK-）。`);
+        } else if (seenIds.has(devId)) {
+          errors.push(`發現重複的 deviceId：${devId}。`);
+        } else {
+          seenIds.add(devId);
+        }
+      } else if (typeof devId !== 'string' || !MOCK_ID_REGEX.test(devId)) {
         errors.push(`devices[${i}] 之 deviceId 格式不合法。`);
       } else if (devId.startsWith(EDGE_ID_PREFIX)) {
         errors.push(`devices[${i}] 包含異常測試前綴 ${EDGE_ID_PREFIX}，不得混入總覽基準。`);
@@ -188,7 +204,9 @@
       if (!group) {
         errors.push(`devices[${i}] 指向未知群組 ${String(dev.groupId)}。`);
       } else if (group.kind === 'cart') {
-        if (typeof dev.studentNumber !== 'string' || !STUDENT_NUM_REGEX.test(dev.studentNumber)) {
+        const validStudentNum =
+          typeof dev.studentNumber === 'string' && STUDENT_NUM_REGEX.test(dev.studentNumber);
+        if (!validStudentNum && !(isLiveMode && dev.studentNumber === null)) {
           errors.push(`學生設備 ${String(devId)} 缺少合法三位數 studentNumber。`);
         }
         if (dev.adminRole !== null) {
@@ -238,11 +256,13 @@
       return { ok: false, errors };
     }
 
-    for (let i = 0; i < dataset.groups.length; i += 1) {
-      const group = dataset.groups[i];
-      const list = devicesByGroup.get(group.groupId) || [];
-      if (list.length !== group.expectedCount) {
-        errors.push(`群組 ${group.label} 設備筆數為 ${list.length}，與預期 ${group.expectedCount} 不符。`);
+    if (!isLiveMode) {
+      for (let i = 0; i < dataset.groups.length; i += 1) {
+        const group = dataset.groups[i];
+        const list = devicesByGroup.get(group.groupId) || [];
+        if (list.length !== group.expectedCount) {
+          errors.push(`群組 ${group.label} 設備筆數為 ${list.length}，與預期 ${group.expectedCount} 不符。`);
+        }
       }
     }
 
@@ -252,6 +272,7 @@
 
     return {
       ok: true,
+      isLive: isLiveMode,
       refMs,
       groups: dataset.groups,
       devices: dataset.devices,
@@ -1607,15 +1628,38 @@
     document.documentElement.dataset.appState = 'ready';
   }
 
-  function initApp() {
-    const result = validateDataset(globalThis.KLES_MOCK_DEVICES_DATA);
+  function applyLiveHeaderBadges() {
+    const statusBadge = document.querySelector('.status-badge');
+    if (statusBadge) {
+      statusBadge.textContent = 'LIVE｜Jamf Pro 唯讀同步資料';
+    }
+    const subtitle = document.querySelector('.subtitle');
+    if (subtitle) {
+      subtitle.textContent = '全校平板車與行政專用設備電量監控總覽';
+    }
+    const refLabel = document.querySelector('.reference-time-label');
+    if (refLabel) {
+      refLabel.textContent = '資料快照更新時間（台灣時間 UTC+8）：';
+    }
+    const refNote = document.querySelector('.reference-time-note');
+    if (refNote) {
+      refNote.textContent = '定時同步快照（非即時電量）';
+    }
+  }
+
+  function renderValidatedDataset(dataset) {
+    const result = validateDataset(dataset);
     if (!result.ok) {
       renderError(result.errors, {
         showBackLink: false,
         refMs: null,
-        heading: '無法顯示監控內容：測試資料未載入或不合法',
+        heading: '無法顯示監控內容：資料未載入或不合法',
       });
       return;
+    }
+
+    if (result.isLive) {
+      applyLiveHeaderBadges();
     }
 
     const alertsEngine = globalThis.KLES_ALERTS_ENGINE;
@@ -1630,7 +1674,7 @@
 
     const alertResult = alertsEngine.evaluateDatasetAlerts(
       result.rawDataset,
-      globalThis.KLES_MOCK_HISTORY_INPUT
+      result.isLive ? undefined : globalThis.KLES_MOCK_HISTORY_INPUT
     );
     if (!alertResult || !alertResult.ok) {
       renderError(['電量警示計算模組執行失敗。'], {
@@ -1658,6 +1702,51 @@
     } else {
       renderOverview(result, alertResult);
     }
+  }
+
+  function loadLiveSnapshotScript(onDone) {
+    if (globalThis.KLES_LIVE_DEVICES_DATA) {
+      onDone(true);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = `${LIVE_SNAPSHOT_SCRIPT_URL}?t=${Date.now()}`;
+    script.async = false;
+    script.onload = () => onDone(Boolean(globalThis.KLES_LIVE_DEVICES_DATA));
+    script.onerror = () => onDone(false);
+    document.head.appendChild(script);
+  }
+
+  function initApp() {
+    const params = new URLSearchParams(window.location.search);
+    const forceLive = params.get('mode') === 'live';
+    const isFileProtocol = window.location.protocol === 'file:';
+
+    if (globalThis.KLES_LIVE_DEVICES_DATA) {
+      renderValidatedDataset(globalThis.KLES_LIVE_DEVICES_DATA);
+      return;
+    }
+
+    if (!isFileProtocol || forceLive) {
+      loadLiveSnapshotScript((loaded) => {
+        if (loaded && globalThis.KLES_LIVE_DEVICES_DATA) {
+          renderValidatedDataset(globalThis.KLES_LIVE_DEVICES_DATA);
+          return;
+        }
+        if (forceLive) {
+          renderError(['無法讀取即時同步資料檔（./assets/js/live-snapshot.js）。'], {
+            showBackLink: false,
+            refMs: null,
+            heading: '無法顯示監控內容：即時資料載入失敗',
+          });
+          return;
+        }
+        renderValidatedDataset(globalThis.KLES_MOCK_DEVICES_DATA);
+      });
+      return;
+    }
+
+    renderValidatedDataset(globalThis.KLES_MOCK_DEVICES_DATA);
   }
 
   if (document.readyState === 'loading') {

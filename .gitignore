@@ -19,6 +19,8 @@ raw-data/
 device-inventory/
 excluded-devices.json
 jamf-response*.json
+public/data/live-snapshot.json
+public/assets/js/live-snapshot.js
 *.xlsx
 *.xls
 *.csv

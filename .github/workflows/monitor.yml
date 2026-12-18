@@ -1,0 +1,75 @@
+name: Sync Jamf Battery & Deploy Pages
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Backup hourly trigger (primary 15-minute trigger is driven by Google Apps Script).
+    - cron: '0 * * * *'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  sync-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python (stdlib only)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run offline backend contract tests
+        run: python -B tests/test_server_skeleton.py
+
+      - name: Fetch Jamf Pro inventory (read-only) and build 1.0.0-live snapshot
+        env:
+          JAMF_URL: ${{ secrets.JAMF_URL }}
+          JAMF_CLIENT_ID: ${{ secrets.JAMF_CLIENT_ID }}
+          JAMF_CLIENT_SECRET: ${{ secrets.JAMF_CLIENT_SECRET }}
+          JAMF_USER: ${{ secrets.JAMF_USER }}
+          JAMF_PASSWORD: ${{ secrets.JAMF_PASSWORD }}
+          JAMF_SITE_NAME: ${{ secrets.JAMF_SITE_NAME }}
+          JAMF_EXCLUDE_IDS: ${{ secrets.JAMF_EXCLUDE_IDS }}
+          JAMF_GROUP_MAP_JSON: ${{ secrets.JAMF_GROUP_MAP_JSON }}
+        run: python -B server/run_sync.py --out public/data/live-snapshot.json --js-out public/assets/js/live-snapshot.js
+
+      - name: Verify 1.0.0-live snapshot isolation before publish
+        run: |
+          python -B -c "
+          import json
+          from pathlib import Path
+          from server.contract import FORBIDDEN_PUBLIC_KEYS, IS_MOCK, LIVE_SCHEMA_VERSION
+          p = Path('public/data/live-snapshot.json')
+          data = json.loads(p.read_text(encoding='utf-8'))
+          assert data.get('schemaVersion') == LIVE_SCHEMA_VERSION
+          assert data.get('isMock') is IS_MOCK
+          assert len(data.get('devices', [])) > 0
+          for d in data['devices']:
+              for k in FORBIDDEN_PUBLIC_KEYS:
+                  assert k not in d, f'forbidden key: {k}'
+          print('SNAPSHOT_VERIFIED_COUNT=' + str(len(data['devices'])))
+          "
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static public/ directory as Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
