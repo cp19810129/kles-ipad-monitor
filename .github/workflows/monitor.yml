@@ -43,13 +43,14 @@ jobs:
           JAMF_SITE_NAME: ${{ secrets.JAMF_SITE_NAME }}
           JAMF_EXCLUDE_IDS: ${{ secrets.JAMF_EXCLUDE_IDS }}
           JAMF_GROUP_MAP_JSON: ${{ secrets.JAMF_GROUP_MAP_JSON }}
-        run: python -B server/run_sync.py --out public/data/live-snapshot.json --js-out public/assets/js/live-snapshot.js
+        run: python -B server/run_sync.py --out public/data/live-snapshot.json --js-out public/assets/js/live-snapshot.js --views-dir public/data/views
 
       - name: Verify 1.0.0-live snapshot isolation before publish
         run: |
           python -B -c "
           import json
           from pathlib import Path
+          from server.config import GROUP_VIEW_TOKENS
           from server.contract import FORBIDDEN_PUBLIC_KEYS, IS_MOCK, LIVE_SCHEMA_VERSION
           p = Path('public/data/live-snapshot.json')
           data = json.loads(p.read_text(encoding='utf-8'))
@@ -59,6 +60,18 @@ jobs:
           for d in data['devices']:
               for k in FORBIDDEN_PUBLIC_KEYS:
                   assert k not in d, f'forbidden key: {k}'
+          for gid, token in GROUP_VIEW_TOKENS.items():
+              vp = Path('public/data/views') / f'{token}.json'
+              assert vp.exists(), f'missing view json for {gid}'
+              vdata = json.loads(vp.read_text(encoding='utf-8'))
+              assert vdata.get('schemaVersion') == LIVE_SCHEMA_VERSION
+              assert vdata.get('isMock') is IS_MOCK
+              assert len(vdata.get('groups', [])) == 1
+              assert vdata['groups'][0].get('groupId') == gid
+              for d in vdata.get('devices', []):
+                  assert d.get('groupId') == gid
+                  for k in FORBIDDEN_PUBLIC_KEYS:
+                      assert k not in d, f'forbidden key in view: {k}'
           print('SNAPSHOT_VERIFIED_COUNT=' + str(len(data['devices'])))
           "
 

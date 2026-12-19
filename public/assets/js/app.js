@@ -78,7 +78,8 @@
     return `${datePart} ${timePart}（UTC+8）`;
   }
 
-  function validateDataset(dataset) {
+  function validateDataset(dataset, options = {}) {
+    const singleGroupMode = Boolean(options.singleGroupMode);
     const errors = [];
     if (dataset === undefined || dataset === null) {
       return {
@@ -110,11 +111,18 @@
       errors.push('referenceTime 不是合法的 ISO 8601 UTC 時間格式。');
     }
 
-    if (!Array.isArray(dataset.groups) || dataset.groups.length !== EXPECTED_GROUP_SPECS.length) {
-      errors.push(`groups 必須為固定 ${EXPECTED_GROUP_SPECS.length} 組群組定義。`);
+    if (
+      !Array.isArray(dataset.groups) ||
+      (singleGroupMode ? dataset.groups.length !== 1 : dataset.groups.length !== EXPECTED_GROUP_SPECS.length)
+    ) {
+      errors.push(
+        singleGroupMode
+          ? 'groups 必須為單一群組定義。'
+          : `groups 必須為固定 ${EXPECTED_GROUP_SPECS.length} 組群組定義。`
+      );
     }
-    if (!Array.isArray(dataset.devices) || dataset.devices.length === 0) {
-      errors.push('devices 必須為非空設備陣列。');
+    if (!Array.isArray(dataset.devices) || (!singleGroupMode && dataset.devices.length === 0)) {
+      errors.push(singleGroupMode ? 'devices 必須為設備陣列。' : 'devices 必須為非空設備陣列。');
     }
 
     if (errors.length > 0) {
@@ -122,11 +130,18 @@
     }
 
     const groupMap = new Map();
-    for (let i = 0; i < EXPECTED_GROUP_SPECS.length; i += 1) {
-      const expected = EXPECTED_GROUP_SPECS[i];
+    const expectedGroupCount = singleGroupMode ? 1 : EXPECTED_GROUP_SPECS.length;
+    for (let i = 0; i < expectedGroupCount; i += 1) {
       const group = dataset.groups[i];
       if (!group || typeof group !== 'object' || Array.isArray(group)) {
         errors.push(`groups[${i}] 結構無效。`);
+        continue;
+      }
+      const expected = singleGroupMode
+        ? EXPECTED_GROUP_SPECS.find((spec) => spec.groupId === group.groupId)
+        : EXPECTED_GROUP_SPECS[i];
+      if (!expected) {
+        errors.push(`groups[${i}] 群組代碼無效（收到 ${String(group.groupId)}）。`);
         continue;
       }
       if (group.groupId !== expected.groupId) {
@@ -153,8 +168,8 @@
 
     const seenIds = new Set();
     const devicesByGroup = new Map();
-    EXPECTED_GROUP_SPECS.forEach((spec) => {
-      devicesByGroup.set(spec.groupId, []);
+    groupMap.forEach((_, gid) => {
+      devicesByGroup.set(gid, []);
     });
 
     for (let i = 0; i < dataset.devices.length; i += 1) {
@@ -1041,7 +1056,7 @@
 
     const errorActions = document.getElementById('error-actions');
     if (errorActions) {
-      errorActions.hidden = !showBackLink;
+      errorActions.hidden = !showBackLink || document.body?.dataset?.viewMode === 'single';
     }
 
     const errorPanel = document.getElementById('error-panel');
@@ -1643,7 +1658,8 @@
     document.documentElement.dataset.appState = 'ready';
   }
 
-  function applyLiveHeaderBadges() {
+  function applyLiveHeaderBadges(options = {}) {
+    const { singleGroupLabel = null } = options;
     const statusBadge = document.querySelector('.status-badge');
     if (statusBadge) {
       statusBadge.textContent = 'LIVE｜Jamf Pro 唯讀同步資料';
@@ -1654,7 +1670,7 @@
     }
     const subtitle = document.querySelector('.subtitle');
     if (subtitle) {
-      subtitle.textContent = '全校平板車與行政專用設備電量監控總覽';
+      subtitle.textContent = singleGroupLabel || '全校平板車與行政專用設備電量監控總覽';
     }
     const refLabel = document.querySelector('.reference-time-label');
     if (refLabel) {
@@ -1676,8 +1692,9 @@
     }
   }
 
-  function renderValidatedDataset(dataset) {
-    const result = validateDataset(dataset);
+  function renderValidatedDataset(dataset, options = {}) {
+    const singleGroupMode = Boolean(options.singleGroupMode);
+    const result = validateDataset(dataset, { singleGroupMode });
     if (!result.ok) {
       renderError(result.errors, {
         showBackLink: false,
@@ -1688,7 +1705,8 @@
     }
 
     if (result.isLive) {
-      applyLiveHeaderBadges();
+      const singleGroupLabel = singleGroupMode ? result.groups[0].label : null;
+      applyLiveHeaderBadges({ singleGroupLabel });
     }
 
     const alertsEngine = globalThis.KLES_ALERTS_ENGINE;
@@ -1714,6 +1732,16 @@
       return;
     }
 
+    if (singleGroupMode) {
+      const singleGroup = result.groups[0];
+      if (singleGroup.kind === 'cart') {
+        renderCartDetail(result, singleGroup.groupId, alertResult);
+      } else {
+        renderAdminDetail(result, alertResult);
+      }
+      return;
+    }
+
     const route = resolveRoute(window.location.search);
     if (!route.ok) {
       renderError(route.errors, {
@@ -1733,6 +1761,14 @@
     }
   }
 
+  function loadSingleViewJson(jsonUrl, onLoaded, onFailed) {
+    if (typeof globalThis.KLES_LOAD_SINGLE_VIEW !== 'function') {
+      onFailed();
+      return;
+    }
+    globalThis.KLES_LOAD_SINGLE_VIEW(jsonUrl, onLoaded, onFailed);
+  }
+
   function loadLiveSnapshotScript(onDone) {
     if (globalThis.KLES_LIVE_DEVICES_DATA) {
       onDone(true);
@@ -1747,6 +1783,23 @@
   }
 
   function initApp() {
+    const viewMode = document.body?.dataset?.viewMode;
+    const viewJsonUrl = document.body?.dataset?.viewJson;
+    if (viewMode === 'single' && viewJsonUrl) {
+      loadSingleViewJson(
+        viewJsonUrl,
+        (data) => renderValidatedDataset(data, { singleGroupMode: true }),
+        () => {
+          renderError(['無法讀取群組專屬監控資料檔。'], {
+            showBackLink: false,
+            refMs: null,
+            heading: '無法顯示監控內容：資料載入失敗',
+          });
+        }
+      );
+      return;
+    }
+
     const params = new URLSearchParams(window.location.search);
     const forceLive = params.get('mode') === 'live';
     const isFileProtocol = window.location.protocol === 'file:';

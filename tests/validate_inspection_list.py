@@ -147,7 +147,7 @@ def run_validation(repo_root: Path):
 
     devices_path = repo_root / "data" / "mock" / "devices.json"
     history_path = repo_root / "tests" / "fixtures" / "alert-history.json"
-    index_html_path = repo_root / "public" / "index.html"
+    index_html_path = repo_root / "public" / "overview-bedb6a0e216ea48a.html"
     app_css_path = repo_root / "public" / "assets" / "css" / "app.css"
     app_js_path = repo_root / "public" / "assets" / "js" / "app.js"
     overview_doc_path = repo_root / "docs" / "overview-ui.md"

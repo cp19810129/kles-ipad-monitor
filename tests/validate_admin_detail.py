@@ -143,7 +143,7 @@ def run_validation(repo_root):
 
     src_json_path = repo_root / "data" / "mock" / "devices.json"
     mock_js_path = repo_root / "public" / "assets" / "js" / "mock-devices.js"
-    index_html_path = repo_root / "public" / "index.html"
+    index_html_path = repo_root / "public" / "overview-bedb6a0e216ea48a.html"
     app_css_path = repo_root / "public" / "assets" / "css" / "app.css"
     alerts_js_path = repo_root / "public" / "assets" / "js" / "alerts.js"
     app_js_path = repo_root / "public" / "assets" / "js" / "app.js"
@@ -228,10 +228,10 @@ def run_validation(repo_root):
         sec_errs.append("missing ?view=admin whitelist route in app.js")
     if "cartId === 'admin'" not in app_js_text:
         sec_errs.append("missing ?cart=admin rejection in app.js")
-    if 'href="./index.html"' not in html_text or 'id="admin-detail-content"' not in html_text:
-        sec_errs.append("missing admin-detail-content or relative back link in public/index.html")
+    if 'href="./overview-bedb6a0e216ea48a.html"' not in html_text or 'id="admin-detail-content"' not in html_text:
+        sec_errs.append("missing admin-detail-content or relative back link in public/overview-bedb6a0e216ea48a.html")
     if "非實體平板車・不參與平板車充電異常判斷" not in html_text:
-        sec_errs.append("missing non-physical-cart notice in public/index.html")
+        sec_errs.append("missing non-physical-cart notice in public/overview-bedb6a0e216ea48a.html")
     if "'≥50%'" not in texts[alerts_js_path] or "renderAdminDetail" not in app_js_text:
         sec_errs.append("missing admin >=50% label in alerts.js or renderAdminDetail in app.js")
     if "repeat(8, minmax(0, 1fr))" not in css_text or "repeat(3, minmax(0, 1fr))" not in css_text:

@@ -31,6 +31,20 @@ GROUP_MAP: Dict[str, dict] = {
     for gid, label, color, count, kind, lo, hi in GROUPS_SPEC
 }
 
+# Hidden full-school overview filename and per-group random view tokens.
+OVERVIEW_HTML_FILENAME = "overview-bedb6a0e216ea48a.html"
+
+GROUP_VIEW_TOKENS: Dict[str, str] = {
+    "cart-1": "d74dbab2dc74db06",
+    "cart-2": "8b9cb3ab7ed1edfc",
+    "cart-3": "d8a48697abcc2710",
+    "cart-4": "868e6de74c566763",
+    "cart-5": "05f3ab8481f33eb5",
+    "cart-6": "ccdfb44d4918ab19",
+    "cart-7": "03553eab2438d02b",
+    "admin": "c8706ee298febd50",
+}
+
 
 @dataclass(frozen=True)
 class FieldMapping:

@@ -21,7 +21,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from server.config import JAMF_V2_FIELD_MAPPING, FieldMapping, LiveConfig
+from server.config import (
+    GROUP_VIEW_TOKENS,
+    JAMF_V2_FIELD_MAPPING,
+    FieldMapping,
+    LiveConfig,
+)
 from server.contract import (
     FORBIDDEN_PUBLIC_KEYS,
     IS_MOCK,
@@ -92,6 +97,11 @@ def run_cli(argv: Optional[list[str]] = None) -> int:
         "--js-out",
         default="public/assets/js/live-snapshot.js",
         help="Optional output path for globalThis.KLES_LIVE_DEVICES_DATA JS wrapper (pass empty to skip)",
+    )
+    parser.add_argument(
+        "--views-dir",
+        default="public/data/views",
+        help="Optional output directory for per-group 1.0.0-live JSON files (pass empty to skip)",
     )
     parser.add_argument(
         "--dry-run-fixture",
@@ -187,6 +197,28 @@ def run_cli(argv: Optional[list[str]] = None) -> int:
         with js_path.open("w", encoding="utf-8", newline="\n") as fh:
             fh.write(f"globalThis.KLES_LIVE_DEVICES_DATA = {payload_js};\n")
 
+    written_view_files = 0
+    if args.views_dir:
+        views_dir = Path(args.views_dir)
+        views_dir.mkdir(parents=True, exist_ok=True)
+        for group in snapshot["groups"]:
+            gid = group["groupId"]
+            token = GROUP_VIEW_TOKENS.get(gid)
+            if not token:
+                raise ValueError(f"Missing view token for groupId: {gid!r}")
+            view_snapshot = {
+                "schemaVersion": snapshot["schemaVersion"],
+                "isMock": snapshot["isMock"],
+                "referenceTime": snapshot["referenceTime"],
+                "groups": [group],
+                "devices": [d for d in snapshot["devices"] if d.get("groupId") == gid],
+            }
+            view_path = views_dir / f"{token}.json"
+            with view_path.open("w", encoding="utf-8", newline="\n") as fh:
+                json.dump(view_snapshot, fh, ensure_ascii=False, separators=(",", ":"))
+            validate_output_snapshot_file(view_path)
+            written_view_files += 1
+
     # Strictly de-identified summary log (zero URLs, tokens, IDs, or device names).
     summary = {
         "schemaVersion": snapshot["schemaVersion"],
@@ -198,6 +230,7 @@ def run_cli(argv: Optional[list[str]] = None) -> int:
         "deduplicated": report.deduplicated_count,
         "rejected": report.rejected_count,
         "outputDevices": report.output_device_count,
+        "viewFiles": written_view_files,
     }
     print(json.dumps(summary, ensure_ascii=False))
     return 0

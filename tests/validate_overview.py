@@ -70,7 +70,7 @@ CSS_IMPORT_OR_URL_PATTERN = re.compile(
 
 
 class IndexHtmlInspector(HTMLParser):
-    """Parse public/index.html to inspect tags, resource references, and inline scripts/handlers."""
+    """Parse public/overview-bedb6a0e216ea48a.html to inspect tags, resource references, and inline scripts/handlers."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -227,7 +227,7 @@ def run_validation(repo_root):
 
     src_json_path = repo_root / "data" / "mock" / "devices.json"
     mock_js_path = repo_root / "public" / "assets" / "js" / "mock-devices.js"
-    index_html_path = repo_root / "public" / "index.html"
+    index_html_path = repo_root / "public" / "overview-bedb6a0e216ea48a.html"
     app_css_path = repo_root / "public" / "assets" / "css" / "app.css"
     app_js_path = repo_root / "public" / "assets" / "js" / "app.js"
     doc_path = repo_root / "docs" / "overview-ui.md"
@@ -391,7 +391,7 @@ def run_validation(repo_root):
     if inspector.scripts != expected_scripts:
         html_errs.append(f"unexpected script order/attrs: {inspector.scripts}")
     if inspector.inline_script_chunks:
-        html_errs.append("inline <script> content found in public/index.html")
+        html_errs.append("inline <script> content found in public/overview-bedb6a0e216ea48a.html")
     if inspector.inline_event_attrs:
         html_errs.append(f"inline event handler attributes found: {inspector.inline_event_attrs}")
 

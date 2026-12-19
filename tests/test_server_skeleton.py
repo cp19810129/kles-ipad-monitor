@@ -328,6 +328,7 @@ class ServerSkeletonTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             out_file = Path(tmpdir) / "live-snapshot.json"
             js_file = Path(tmpdir) / "live-snapshot.js"
+            views_dir = Path(tmpdir) / "views"
             prev_exclude = os.environ.get("JAMF_EXCLUDE_IDS")
             prev_site = os.environ.get("JAMF_SITE_NAME")
             os.environ["JAMF_EXCLUDE_IDS"] = "SIM-SRC-CART3-RETIRED"
@@ -341,6 +342,8 @@ class ServerSkeletonTests(unittest.TestCase):
                             str(out_file),
                             "--js-out",
                             str(js_file),
+                            "--views-dir",
+                            str(views_dir),
                             "--dry-run-fixture",
                             str(FIXTURE_PATH),
                             "--reference-time",
@@ -353,6 +356,7 @@ class ServerSkeletonTests(unittest.TestCase):
                 self.assertIs(summary["isMock"], False)
                 self.assertEqual(summary["excludedRetired"], 1)
                 self.assertEqual(summary["outputDevices"], 6)
+                self.assertEqual(summary["viewFiles"], 8)
                 # Ensure de-identified stdout log contains no device names or raw IDs
                 self.assertNotIn("SIM-SRC-", buf.getvalue())
                 self.assertNotIn("校長", buf.getvalue())
@@ -361,6 +365,19 @@ class ServerSkeletonTests(unittest.TestCase):
                 self.assertEqual(written["schemaVersion"], LIVE_SCHEMA_VERSION)
                 self.assertIs(written["isMock"], False)
                 self.assertEqual(len(written["devices"]), 6)
+
+                from server.config import GROUP_VIEW_TOKENS
+
+                for gid, token in GROUP_VIEW_TOKENS.items():
+                    vfile = views_dir / f"{token}.json"
+                    self.assertTrue(vfile.exists(), f"Missing view JSON for {gid}")
+                    vdata = json.loads(vfile.read_text(encoding="utf-8"))
+                    self.assertEqual(vdata["schemaVersion"], LIVE_SCHEMA_VERSION)
+                    self.assertIs(vdata["isMock"], False)
+                    self.assertEqual(len(vdata["groups"]), 1)
+                    self.assertEqual(vdata["groups"][0]["groupId"], gid)
+                    for dev in vdata["devices"]:
+                        self.assertEqual(dev["groupId"], gid)
 
                 js_text = js_file.read_text(encoding="utf-8")
                 self.assertTrue(js_text.startswith("globalThis.KLES_LIVE_DEVICES_DATA = "))

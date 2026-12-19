@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>平板車2（四年級）｜菓林國小平板車電量監控系統</title>
+  <link rel="stylesheet" href="../assets/css/app.css">
+</head>
+<body data-view-mode="single" data-view-json="../data/views/8b9cb3ab7ed1edfc.json">
+  <a class="skip-link" href="#main-content">跳至主要監控內容</a>
+
+  <header class="site-header">
+    <div class="container">
+      <div class="badge-row" aria-label="系統模式與版本狀態">
+        <p class="status-badge">LIVE｜Jamf Pro 唯讀同步資料</p>
+        <p class="stage-badge" hidden>初版電量分級與異常警示介面（非最終視覺定稿）</p>
+        <p id="history-test-banner" class="history-test-badge" hidden>獨立虛構歷史測試</p>
+      </div>
+      <h1>菓林國小平板車電量監控系統</h1>
+      <p class="subtitle">平板車2（四年級）</p>
+      <div class="reference-time-bar" aria-live="polite">
+        <span class="reference-time-label">資料快照更新時間（台灣時間 UTC+8）：</span>
+        <strong id="reference-time-value" class="reference-time-value">讀取中…</strong>
+        <span class="reference-time-note">定時同步快照（非即時電量）</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <noscript>
+      <section class="error-panel" role="alert">
+        <h2>需要啟用 JavaScript 才能載入監控資料</h2>
+        <p>本頁面為靜態監控頁，未啟用 JavaScript 時無法讀取群組資料，系統不顯示假數值。</p>
+      </section>
+    </noscript>
+
+    <section id="error-panel" class="error-panel" role="alert" aria-labelledby="error-heading" hidden>
+      <h2 id="error-heading">無法顯示監控內容</h2>
+      <p id="error-summary" class="error-summary">系統已中止渲染，未顯示任何假設或占位數值。</p>
+      <ul id="error-details" class="error-details"></ul>
+      <p class="error-hint">請確認網路連線正常，或聯繫校內資訊管理人員確認同步資料是否就緒。</p>
+    </section>
+
+    <div id="cart-detail-content" hidden>
+      <section id="cart-detail-header-card" class="cart-detail-hero" aria-labelledby="cart-detail-title">
+        <div class="cart-detail-hero-top">
+          <div class="cart-detail-title-wrap">
+            <span class="group-kind-tag">學生平板車</span>
+            <h2 id="cart-detail-title" class="cart-detail-title"></h2>
+            <p id="cart-detail-range" class="cart-detail-range"></p>
+            <p id="cart-detail-note" class="group-card-note" hidden></p>
+          </div>
+          <p id="detail-app-status" class="app-status" role="status"></p>
+        </div>
+
+        <div class="detail-kpi-grid" aria-label="平板車電量與回報摘要">
+          <article class="kpi-card kpi-card-primary">
+            <h3 class="kpi-label">平均電量</h3>
+            <p id="detail-avg-battery" class="kpi-value"></p>
+            <p id="detail-avg-battery-sub" class="kpi-sub"></p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">設備數</h3>
+            <p id="detail-device-count" class="kpi-value"></p>
+            <p class="kpi-sub">本車有效基準</p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">有效電量</h3>
+            <p id="detail-valid-battery" class="kpi-value"></p>
+            <p id="detail-valid-battery-sub" class="kpi-sub"></p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">未知電量</h3>
+            <p id="detail-unknown-battery" class="kpi-value"></p>
+            <p class="kpi-sub">電量為 null，不以 0 代替</p>
+          </article>
+          <article class="kpi-card">
+            <h3 class="kpi-label">無回報時間</h3>
+            <p id="detail-no-report-time" class="kpi-value"></p>
+            <p id="detail-no-report-time-sub" class="kpi-sub"></p>
+          </article>
+        </div>
+
+        <div class="detail-alert-bar" aria-label="本車警示與歷史判斷摘要">
+          <div class="detail-alert-pills">
+            <span class="summary-pill summary-pill-check">待檢查（可能需檢查）：<strong id="detail-needs-check"></strong></span>
+            <span class="summary-pill">電量危險：<strong id="detail-critical-count"></strong></span>
+            <span class="summary-pill">電量偏低：<strong id="detail-low-count"></strong></span>
+            <span class="summary-pill">很久沒回報：<strong id="detail-stale-count"></strong></span>
+            <span class="summary-pill">資料待確認：<strong id="detail-data-confirm"></strong></span>
+            <span class="summary-pill">半夜沒充飽：<strong id="detail-night-count"></strong></span>
+            <span class="summary-pill">連續低電量：<strong id="detail-continuous-count"></strong></span>
+          </div>
+          <p id="detail-history-notice" class="history-notice-pill"></p>
+        </div>
+      </section>
+
+      <section class="overview-section" aria-labelledby="detail-inspection-heading">
+        <details id="detail-inspection-details" class="inspection-details" open>
+          <summary id="detail-inspection-summary" class="inspection-summary">
+            <span class="inspection-summary-main">
+              <h2 id="detail-inspection-heading" class="inspection-summary-title">本車巡車待檢查清單</h2>
+              <span id="detail-inspection-summary-counts" class="inspection-summary-counts"></span>
+            </span>
+            <span class="inspection-summary-hint">點擊或按 Enter／空白鍵收合／展開（按實體槽位升冪排列）</span>
+          </summary>
+          <div class="inspection-body">
+            <p id="detail-inspection-notice" class="inspection-notice"></p>
+            <div class="inspection-subpanel">
+              <div class="inspection-subpanel-header">
+                <h3 class="inspection-subpanel-title">待檢查（可能需檢查）</h3>
+                <span id="detail-needs-check-list-count" class="inspection-count-pill"></span>
+              </div>
+              <div id="detail-needs-check-list" class="inspection-list" aria-label="本車待檢查平板清單"></div>
+            </div>
+            <div class="inspection-subpanel">
+              <div class="inspection-subpanel-header">
+                <h3 class="inspection-subpanel-title">資料待確認（非充電異常）</h3>
+                <span id="detail-data-confirm-list-count" class="inspection-count-pill inspection-count-confirm"></span>
+              </div>
+              <div id="detail-data-confirm-list" class="inspection-list" aria-label="本車資料待確認平板清單"></div>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section class="overview-section" aria-labelledby="device-list-heading">
+        <div class="section-header">
+          <h2 id="device-list-heading">平板車實體位置圖（每排 16 格・上下兩層）</h2>
+          <p class="section-desc">依三位數編號排列於上層（第 1–16 格）與下層（第 17–32 格），保留空槽位；區分電量危險（0–19%）、電量偏低（20–49%）、≥50%、未知／無回報及很久沒回報（&gt;72h 舊資料），不宣稱充電中或已確診異常。</p>
+        </div>
+
+        <div class="status-legend" aria-label="狀態圖例說明">
+          <span class="legend-item legend-normal">≥50%（50–100%）</span>
+          <span class="legend-item legend-low">電量偏低（20–49%）</span>
+          <span class="legend-item legend-critical">電量危險（0–19%）</span>
+          <span class="legend-item legend-unknown">未知／無回報（非 0%）</span>
+          <span class="legend-item legend-stale">很久沒回報（&gt;72h・舊資料）</span>
+          <span class="legend-item legend-history">半夜沒充飽／連續低電量</span>
+          <span class="legend-item legend-empty">保留空槽位</span>
+        </div>
+
+        <div id="device-shelves-container" class="shelves-container" aria-label="平板車上下兩層 32 格位置配置"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p id="footer-status-text">菓林國小平板車電量監控系統（kles-ipad-monitor）｜Jamf Pro 唯讀同步版</p>
+      <p class="footer-credit">致謝：系統設計參考 <a href="https://cagoooo.github.io/Akai/blog/ipad-battery-monitor-141-jamf-charging-cart" target="_blank" rel="noopener noreferrer">桃園市石門國小 凱揚老師</a> 與 <a href="https://hrhr.water64.tw/#pkg-pkg-0ee507f6612141a583b0ad814c4ecd25" target="_blank" rel="noopener noreferrer">大勇國小 瓦特老師</a> 之開源分享｜僅供菓林國小校內管理使用</p>
+    </div>
+  </footer>
+
+  <script src="../assets/js/alerts.js" defer></script>
+  <script src="../assets/js/single-view.js" defer></script>
+  <script src="../assets/js/app.js" defer></script>
+</body>
+</html>

@@ -161,7 +161,7 @@ def run_validation(repo_root):
 
     src_json_path = repo_root / "data" / "mock" / "devices.json"
     mock_js_path = repo_root / "public" / "assets" / "js" / "mock-devices.js"
-    index_html_path = repo_root / "public" / "index.html"
+    index_html_path = repo_root / "public" / "overview-bedb6a0e216ea48a.html"
     app_css_path = repo_root / "public" / "assets" / "css" / "app.css"
     app_js_path = repo_root / "public" / "assets" / "js" / "app.js"
     overview_doc_path = repo_root / "docs" / "overview-ui.md"
@@ -252,8 +252,8 @@ def run_validation(repo_root):
             sec_errs.append(f"missing whitelist cart '{cid}' in app.js")
     if "ALLOWED_CART_ROUTES" not in app_js_text or "resolveRoute" not in app_js_text:
         sec_errs.append("missing whitelist route resolver in app.js")
-    if 'href="./index.html"' not in html_text:
-        sec_errs.append("missing relative back link ./index.html in public/index.html")
+    if 'href="./overview-bedb6a0e216ea48a.html"' not in html_text:
+        sec_errs.append("missing relative back link ./overview-bedb6a0e216ea48a.html in public/overview-bedb6a0e216ea48a.html")
     # Step 05-03: admin entry enabled via ?view=admin while ?cart=admin remains rejected
     if "?view=admin" not in app_js_text or "cartId === 'admin'" not in app_js_text:
         sec_errs.append("admin ?view=admin route or ?cart=admin rejection missing in app.js")
